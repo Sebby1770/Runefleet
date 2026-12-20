@@ -6,7 +6,7 @@ workflow twice with a small prompt change. In **Release plan**, try
 Open **Run history → Compare runs**. Select **Editor** to see where the
 new rollout and audience appear in the handoff.
 
-![Two runs of Meeting digest with changed dates and tasks highlighted in the prompts](images/run-comparison.png)
+![Comparison of checklist output and plain text for the same repeated task](images/run-comparison.png)
 
 ## Choose the pair
 

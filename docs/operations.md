@@ -4,14 +4,14 @@ All commands below work offline after installing `pip install -e '.[dev,server]'
 Python factory files are trusted application code: loading a factory executes
 that file and calls its factory function.
 
-## AetherAgents Studio
+## Runefleet Studio
 
 From the source checkout, install the server extra and start the bundled web
 interface. The Python package includes its JavaScript, styles and font.
 
 ```bash
 python -m pip install -e '.[server]'
-python -m aetheragents.studio
+runefleet studio
 ```
 
 The command prints the address and binds to the loopback interface on port 8000.
@@ -49,7 +49,7 @@ Pass a trusted Python workflow file to the launcher to inspect your own graph.
 The included example runs offline and shows two agents feeding a third.
 
 ```bash
-python -m aetheragents.studio --workflow-file examples/workflow_cli.py
+runefleet studio --workflow-file examples/workflow_cli.py
 ```
 
 Studio lists the local workflow alongside the bundled templates. The file must
@@ -72,8 +72,8 @@ when constructing the app.
 ```python
 import os
 
-from aetheragents import Agent, MockProvider
-from aetheragents.server import create_app
+from runefleet import Agent, MockProvider
+from runefleet.server import create_app
 
 app = create_app(
     {"assistant": Agent("assistant", MockProvider())},
@@ -115,9 +115,9 @@ has already been sent.
 ## CLI sessions and traces
 
 ```bash
-aetheragents run "hello" --session runs/conversation.json --stream
-aetheragents run "continue" --session runs/conversation.json --json --trace runs/trace.json
-aetheragents run --agent-file examples/quickstart.py "Multiply 6 by 7" --html-trace runs/trace.html
+runefleet run "hello" --session runs/conversation.json --stream
+runefleet run "continue" --session runs/conversation.json --json --trace runs/trace.json
+runefleet run --agent-file examples/quickstart.py "Multiply 6 by 7" --html-trace runs/trace.html
 ```
 
 `--session` loads existing history and saves accepted turns. `--stream` prints
@@ -136,14 +136,14 @@ included in budget enforcement.
 
 ```bash
 # Validate the factory's graph and render its dependencies; no agent calls.
-aetheragents workflow --workflow-file examples/workflow_cli.py --dry-run
+runefleet workflow --workflow-file examples/workflow_cli.py --dry-run
 
 # Run the graph and save completed tasks.
-aetheragents workflow "Plan a release" --workflow-file examples/workflow_cli.py \
+runefleet workflow "Plan a release" --workflow-file examples/workflow_cli.py \
   --checkpoint runs/release.json --json
 
 # Resume the same input; completed tasks are reused.
-aetheragents workflow "Plan a release" --workflow-file examples/workflow_cli.py \
+runefleet workflow "Plan a release" --workflow-file examples/workflow_cli.py \
   --checkpoint runs/release.json --resume --events
 ```
 
@@ -180,7 +180,7 @@ for checkpoint boundaries and why interrupted side effects may repeat.
 ## Concurrent evaluation
 
 ```python
-from aetheragents import Agent, MockProvider, arun_cases
+from runefleet import Agent, MockProvider, arun_cases
 
 def build_agent():
     return Agent("echo", MockProvider(handler=lambda messages: messages[-1].content))
@@ -208,9 +208,9 @@ budgets. Per-case timeouts cover the asynchronous run, excluding synchronous
 factory setup. `stop_on_fail=True` requires concurrency 1.
 
 ```bash
-aetheragents eval examples/eval_cases.jsonl --concurrency 4 --timeout 10 \
+runefleet eval examples/eval_cases.jsonl --concurrency 4 --timeout 10 \
   --json runs/evaluation.json --html runs/evaluation.html
-aetheragents eval my_cases.jsonl --agent-file my_agent.py --isolate --stop-on-fail
+runefleet eval my_cases.jsonl --agent-file my_agent.py --isolate --stop-on-fail
 python examples/async_evaluation.py
 ```
 
@@ -240,8 +240,8 @@ returning usage cannot be measured. This is observability, not a billing ledger.
 
 ```python
 import os
-from aetheragents import Agent, MockProvider
-from aetheragents.server import create_app
+from runefleet import Agent, MockProvider
+from runefleet.server import create_app
 
 app = create_app(
     {"assistant": Agent("assistant", MockProvider())},

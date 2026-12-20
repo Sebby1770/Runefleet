@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#191727" />
-    <title>AetherAgents Studio</title>
+    <title>Runefleet Studio</title>
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./assets/studio.css" />
     <link rel="stylesheet" href="./assets/topology.css" />
@@ -31,6 +31,11 @@
     <link rel="stylesheet" href="./assets/testing.css" />
     <script defer src="./assets/replay.js"></script>
     <script defer src="./assets/testing.js"></script>
+    <link rel="stylesheet" href="./assets/batches.css" />
+    <link rel="stylesheet" href="./assets/fleet.css" />
+    <script defer src="./assets/batches.js"></script>
+    <script defer src="./assets/deployments.js"></script>
+    <script defer src="./assets/overview.js"></script>
     <script defer src="./assets/studio.js"></script>
   </head>
   <body>
@@ -119,17 +124,19 @@
     <a class="skip" href="#main">Skip to workspace</a>
     <button id="nav-backdrop" aria-label="Close navigation" tabindex="-1"></button>
     <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <span class="brand-sigil" aria-hidden="true"><i></i><i></i><i></i></span>
-        <div>
-          <strong>Aether<span>Agents</span></strong
-          ><small>STUDIO</small>
-        </div>
-      </div>
+      <a class="brand" href="#home" aria-label="Runefleet home">
+        <img alt="" src="./assets/favicon.svg" width="37" height="37" />
+        <strong>Runefleet</strong>
+      </a>
       <div class="sidebar-nav">
         <p class="group-label">Workspace</p>
         <nav aria-label="Workspace">
-          <button data-view="builder" class="nav-link active" aria-current="page">
+          <button data-view="home" class="nav-link active" aria-current="page">
+            <svg class="icon" aria-hidden="true">
+              <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg
+            >Command center
+          </button>
+          <button data-view="builder" class="nav-link">
             <svg class="icon" aria-hidden="true"><use href="#i-topology"></use></svg>Builder
           </button>
           <button data-view="workflows" class="nav-link">
@@ -139,6 +146,18 @@
             <svg class="icon" aria-hidden="true">
               <path d="M8 3h8m-6 0v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8" /></svg
             >Test lab
+          </button>
+          <button data-view="batches" class="nav-link">
+            <svg class="icon" aria-hidden="true">
+              <path d="m12 3 10 5-10 5-10-5zM2 12l10 5 10-5M2 16l10 5 10-5" /></svg
+            >Batches
+          </button>
+          <button data-view="deployments" class="nav-link">
+            <svg class="icon" aria-hidden="true">
+              <path
+                d="m4 17 3-3 3 3-3 3-4 1zM10 15l-2-4C11 5 16 3 21 3c0 5-2 10-8 13l-3-1ZM9 10H3l4-4h5m2 9v6l4-4v-5M15 9h.1"
+              /></svg
+            >Deployments
           </button>
           <button data-view="history" class="nav-link">
             <svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg>Run history
@@ -176,7 +195,7 @@
           >
           <a
             class="nav-link"
-            href="https://github.com/Sebby1770/AetherAgents"
+            href="https://github.com/Sebby1770/Runefleet"
             target="_blank"
             rel="noopener noreferrer"
             ><svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>GitHub
@@ -208,7 +227,7 @@
           ><span class="crumb-icon"
             ><svg class="icon" aria-hidden="true"><use href="#i-workspace"></use></svg></span
           ><span>Workspace</span><span class="slash" aria-hidden="true">/</span
-          ><strong data-current-view>Workflow builder</strong>
+          ><strong data-current-view>Command center</strong>
         </div>
         <button
           type="button"
@@ -241,6 +260,9 @@
         </div>
         <div id="studio-notice" role="status" hidden></div>
         <noscript>Enable JavaScript to use the workflow studio.</noscript>
+        <section data-panel="home" aria-label="Workspace overview" hidden></section>
+        <section data-panel="batches" aria-label="Batch runs" hidden></section>
+        <section data-panel="deployments" aria-label="Workflow deployments" hidden></section>
         <section data-panel="builder" aria-label="Visual workflow builder" hidden></section>
         <section data-panel="tests" aria-label="Workflow tests" hidden></section>
         <section data-panel="insights" aria-label="Workflow insights" hidden></section>

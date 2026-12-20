@@ -12,7 +12,7 @@ Before editing a workflow, capture an example of the behavior that should stay t
 
 Every case creates an ordinary [durable run](durable-runs.md). A suite of ten cases can invoke the full workflow ten times. Each case has its own execution limits. A [server agent](agent-profiles.md) can incur provider charges or use tools. Review test inputs and agent permissions before starting a batch.
 
-![Test lab reporting a regression after switching the Action list operation to the offline Action finder profile](images/test-lab.png)
+![Test lab reporting a regression after switching Action list to Clean text](images/test-lab.png)
 
 [Check the report on mobile](images/test-lab-mobile.png) · [Inspect recorded events](run-replay.md)
 
@@ -72,7 +72,7 @@ Save this suite as `tests.json`.
 Run with the core Python package installed.
 
 ```sh
-python -m aetheragents.workflow_tests workflow.json tests.json > report.json
+python -m runefleet.workflow_tests workflow.json tests.json > report.json
 ```
 
 The command exits with 0 for a passing suite, 1 for failed cases and 2 for invalid input. It builds a fresh local graph per case. It never loads a profile factory from the JSON. To check workflows that use custom agents, supply your trusted [Python bindings](workflow-builder.md#replace-an-operation-in-python) in the SDK. You can grade existing graph results without calling a provider again.
@@ -81,8 +81,8 @@ The command exits with 0 for a passing suite, 1 for failed cases and 2 for inval
 import json
 from pathlib import Path
 
-from aetheragents.blueprints import build_blueprint
-from aetheragents.workflow_tests import Suite, grade
+from runefleet.blueprints import build_blueprint
+from runefleet.workflow_tests import Suite, grade
 
 definition = json.loads(Path("workflow.json").read_text(encoding="utf-8"))
 suite = Suite.model_validate_json(Path("tests.json").read_bytes())

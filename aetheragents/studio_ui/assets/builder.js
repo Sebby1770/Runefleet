@@ -481,11 +481,7 @@
           "",
           "A workspace operator can supply a trusted Python file when starting Studio. From the repository, try this offline example.",
         ),
-        el(
-          "pre",
-          "bd-code",
-          "python -m aetheragents.studio --agent-file examples/studio_agents.py",
-        ),
+        el("pre", "bd-code", "python -m runefleet.studio --agent-file examples/studio_agents.py"),
         el(
           "p",
           "",
@@ -723,7 +719,7 @@
       dialog.scrollTop = 0;
     }
     const cancel = () => button("Cancel", () => dialog.close());
-    function replace(workflow, entry = null, starter = false) {
+    function replace(workflow, entry = null, starter = false, after = null) {
       const apply = () => {
         load(workflow, entry, starter);
         if (entry && workflow.version !== entry.version) {
@@ -731,6 +727,7 @@
           refresh();
         }
         dialog.close();
+        after?.();
       };
       if (eq()) apply();
       else
@@ -752,8 +749,8 @@
       settings();
       inform("Draft copy created. Save it to add it to the library.");
     }
+    const blank = { name: "New workflow", nodes: [node("start", "First agent", "clean")] };
     function library() {
-      const blank = { name: "New workflow", nodes: [node("start", "First agent", "clean")] };
       const body = el("div", "bd-library");
       const entry = (w, record = null, starter = false) => {
         const option = button(w.name, () => replace(w, record, starter), "bd-option");
@@ -860,8 +857,8 @@
       const python = [
         "import json",
         ...(needsProfile(state)
-          ? ["import sys", "from aetheragents.agent_profiles import load_agent_profiles"]
-          : ["from aetheragents.blueprints import build_blueprint"]),
+          ? ["import sys", "from runefleet.agent_profiles import load_agent_profiles"]
+          : ["from runefleet.blueprints import build_blueprint"]),
         "",
         "definition = json.loads(" + JSON.stringify(json) + ")",
         needsProfile(state)
@@ -896,7 +893,7 @@
         hint.textContent = asPython
           ? needsProfile(state)
             ? "Pass a trusted profile file as the first argument. It runs Python code and may call providers."
-            : "Run this script with the matching AetherAgents package installed."
+            : "Run this script with the matching Runefleet package installed."
           : "Import this definition into any Studio workspace. It includes the sample input.";
         buttons.firstChild.setAttribute("aria-pressed", !asPython);
         buttons.lastChild.setAttribute("aria-pressed", asPython);
@@ -1116,6 +1113,17 @@
       refresh,
       draft: () => clone(state),
       saveDraft: save,
+      blank: () => replace(blank),
+      preview(flow, action, stage) {
+        if (saving) return;
+        const after = () => {
+          if (stage) pick(stage);
+          if (action === "run") runDialog();
+          if (action === "test") testDialog();
+        };
+        if (flow.id && flow.id === base?.id && eq()) after();
+        else replace(flow, flow.id ? flow : null, !flow.id, after);
+      },
       open(entry) {
         if (entry.id !== base?.id) {
           const newest = host.library().find((w) => w.blueprint_id === entry.blueprint_id);
@@ -1135,5 +1143,5 @@
       },
     };
   }
-  window.StudioBuilder = { create };
+  window.StudioBuilder = { create, templates };
 })();

@@ -1,9 +1,9 @@
-"""Opt in with python -m aetheragents.studio --agent-file examples/studio_agents.py."""
+"""Opt in with python -m runefleet.studio --agent-file examples/studio_agents.py."""
 
 import re
 
-from aetheragents import Agent, MockProvider, max_length
-from aetheragents.agent_profiles import AgentProfile
+from runefleet import Agent, MockProvider, max_length
+from runefleet.agent_profiles import AgentProfile
 
 _COMMITMENT = re.compile(r"\b(?:will|must|needs? to|to do|todo|action)\b", re.IGNORECASE)
 

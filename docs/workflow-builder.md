@@ -10,7 +10,7 @@ From the repository root in a Python 3.10+ virtual environment, install the Stud
 
 ```sh
 python -m pip install -e '.[server]'
-python -m aetheragents.studio --database ./studio.sqlite3
+runefleet studio --database ./studio.sqlite3
 ```
 
 1. Open [Builder](http://127.0.0.1:8000/studio/#builder). Select the workflow name to open the library and choose **Meeting digest**.
@@ -53,7 +53,7 @@ A Python export with server steps expects the path to a trusted profile file as 
 The compiler works with the core package and requires no server dependencies. This example runs a checklist and word count independently, then combines their results.
 
 ```python
-from aetheragents.blueprints import build_blueprint
+from runefleet.blueprints import build_blueprint
 
 definition = {
     "name": "Launch handoff",
@@ -81,7 +81,7 @@ The report begins with two unchecked items and includes a count of six words. To
 The exported graph can mix local operations with trusted Python agents. For example, keep the two branches from **Launch handoff** and replace the final combine operation. This version uses an offline provider so you can inspect exactly what the editor received.
 
 ```python
-from aetheragents import Agent, MockProvider, max_length
+from runefleet import Agent, MockProvider, max_length
 
 provider = MockProvider(handler=lambda messages: "Handoff\n" + messages[-1].content)
 editor = Agent("editor", provider, output_guardrails=[max_length(6000)])

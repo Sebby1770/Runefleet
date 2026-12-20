@@ -1,13 +1,14 @@
-"""Console entry point for the ``aetheragents`` command.
+"""Console entry point for the ``runefleet`` command.
 
 Commands::
 
-    aetheragents version
-    aetheragents run --agent demo "hello"
-    aetheragents run --agent-file examples/quickstart.py --factory build_agent "prompt"
-    aetheragents eval cases.jsonl --html report.html
-    aetheragents trace run.json
-    aetheragents doctor
+    runefleet studio
+    runefleet version
+    runefleet run --agent demo "hello"
+    runefleet run --agent-file examples/quickstart.py --factory build_agent "prompt"
+    runefleet eval cases.jsonl --html report.html
+    runefleet trace run.json
+    runefleet doctor
 """
 
 from __future__ import annotations
@@ -25,10 +26,10 @@ from pathlib import Path
 from typing import Any
 
 
-def _cmd_version(_: argparse.Namespace) -> int:
+def _cmd_version(args: argparse.Namespace) -> int:
     from aetheragents import __version__
 
-    print(f"aetheragents {__version__}")
+    print(f"{args.prog} {__version__}")
     return 0
 
 
@@ -175,18 +176,18 @@ def _check_extra(package: str, extra: str) -> tuple[str, bool, str]:
     except ModuleNotFoundError:
         # Namespace parents (e.g. opentelemetry.*) raise when absent.
         found = False
-    hint = f"pip install 'aetheragents[{extra}]'" if not found else "ok"
+    hint = f"python -m pip install '.[{extra}]'" if not found else "ok"
     return extra, found, hint
 
 
-def _cmd_doctor(_: argparse.Namespace) -> int:
+def _cmd_doctor(args: argparse.Namespace) -> int:
     """Report which optional extras are installed."""
     from aetheragents import __version__
 
-    print(f"aetheragents {__version__}")
+    print(f"{args.prog} {__version__}")
     print(f"python {sys.version.split()[0]}")
     print()
-    print("Optional extras:")
+    print("Optional extras (install from the Runefleet checkout)")
 
     checks = [
         _check_extra("litellm", "litellm"),
@@ -348,17 +349,36 @@ def _cmd_trace(args: argparse.Namespace) -> int:
     return 0
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(*, prog: str = "aetheragents") -> argparse.ArgumentParser:
+    from . import __version__, release_eval, studio, workflow_tests
+
     parser = argparse.ArgumentParser(
-        prog="aetheragents",
-        description="AetherAgents — lightweight multi-agent framework CLI",
+        prog=prog,
+        description="Runefleet • Build, test and operate multi-agent workflows.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=f'Examples\n  {prog} run "Hello"\n  {prog} studio --port 8000',
     )
-    sub = parser.add_subparsers(dest="command")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.set_defaults(prog=prog)
+    sub = parser.add_subparsers(dest="command", title="commands", metavar="COMMAND")
+    from runefleet.demo import main as launch_demo
+
+    demo = sub.add_parser("demo", help="Explore a temporary Studio with offline sample runs")
+    demo.add_argument("--port", type=int, default=0, help="Loopback port (default: auto-select)")
+    demo.add_argument("--check", action="store_true", help="Run the demo and exit after verification")
+    demo.set_defaults(func=launch_demo)
+    studio.configure_parser(sub.add_parser("studio", help="Start the local Studio server"))
+    workflow_tests.configure_parser(
+        sub.add_parser("workflow-tests", help="Test an exported workflow against a suite")
+    )
+    release_eval.configure_parser(
+        sub.add_parser("release-eval", help="Check release policies and score pilot data")
+    )
 
     p_version = sub.add_parser("version", help="Print package version")
     p_version.set_defaults(func=_cmd_version)
 
-    p_run = sub.add_parser("run", help="Run an offline demo agent (MockProvider)")
+    p_run = sub.add_parser("run", help="Run a Python agent or the offline demo")
     p_run.add_argument("prompt", nargs="?", default=None, help="Prompt text")
     p_run.add_argument(
         "--agent", "-a", default="demo", help="Agent name (default: demo)"
@@ -392,7 +412,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_doctor = sub.add_parser("doctor", help="Check which optional extras are installed")
     p_doctor.set_defaults(func=_cmd_doctor)
 
-    p_eval = sub.add_parser("eval", help="Run JSONL eval cases (offline MockProvider)")
+    p_eval = sub.add_parser("eval", help="Evaluate an agent on JSONL cases")
     p_eval.add_argument("cases", help="Path to a JSONL file of eval cases")
     p_eval.add_argument(
         "--agent", "-a", default="demo", help="Demo agent name (default: demo)"
@@ -443,8 +463,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = build_parser()
+def main(argv: Sequence[str] | None = None, *, prog: str = "aetheragents") -> int:
+    parser = build_parser(prog=prog)
     args = parser.parse_args(list(argv) if argv is not None else None)
     if not args.command:
         parser.print_help()

@@ -1,4 +1,4 @@
-"""Exception hierarchy for AetherAgents.
+"""Exception hierarchy for Runefleet.
 
 Catch :class:`AetherError` to handle anything raised by the framework.
 """
@@ -7,7 +7,7 @@ from __future__ import annotations
 
 
 class AetherError(Exception):
-    """Base class for all AetherAgents errors."""
+    """Base class for all Runefleet errors."""
 
 
 class ConfigError(AetherError):

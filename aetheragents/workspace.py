@@ -39,7 +39,7 @@ class Identity(BaseModel):
 
 
 def _temporary_db() -> Path:
-    directory = Path(tempfile.mkdtemp(prefix="aether-studio-"))
+    directory = Path(tempfile.mkdtemp(prefix="runefleet-studio-"))
     atexit.register(shutil.rmtree, directory, ignore_errors=True)
     return directory / "studio.sqlite3"
 

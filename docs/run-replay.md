@@ -6,7 +6,7 @@ run. Choose **Replay run** to inspect how it unfolded. Replay reads the
 no model calls, tool invocations or writes. **Run again** starts a separate
 execution when the workflow and permissions allow it.
 
-![The Release plan recording showing the Planner and Reviewer running in parallel](images/run-replay.png)
+![Replay of the Action list stage that failed a check in Meeting digest](images/run-replay.png)
 
 [Mobile replay](images/run-replay-mobile.png) · [Start with a failed test](workflow-tests.md)
 

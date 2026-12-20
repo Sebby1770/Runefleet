@@ -9,7 +9,7 @@ from the checkpoint reuses both completed research results.
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from aetheragents import Agent, MockProvider, ProviderError, WorkflowGraph
+from runefleet import Agent, MockProvider, ProviderError, WorkflowGraph
 
 
 def main() -> None:
@@ -32,7 +32,7 @@ def main() -> None:
          "prompt": "{input}\n\nFindings: {research}\nRisks: {risks}"},
     ], max_concurrency=2)
 
-    with TemporaryDirectory(prefix="aether-workflow-") as directory:
+    with TemporaryDirectory(prefix="runefleet-workflow-") as directory:
         checkpoint = Path(directory) / "research.json"
         first = graph.run("Explain reliable agent workflows.", checkpoint=checkpoint)
         print("First attempt:", {key: node.status for key, node in first.nodes.items()})

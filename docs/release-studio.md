@@ -13,8 +13,8 @@ Choose a fresh database path for a clean rehearsal.
 
 ```sh
 python -m pip install -e '.[server]'
-python -m aetheragents.release_eval --gate
-python -m aetheragents.studio --database "$HOME/.local/share/aetheragents/rehearsal.sqlite3"
+python -m runefleet.release_eval --gate
+runefleet studio --database "$HOME/.local/share/aetheragents/rehearsal.sqlite3"
 ```
 
 Open [Release review](http://127.0.0.1:8000/studio/#review). The preview is synthetic.
@@ -52,7 +52,7 @@ Open **[What if?](scenario-lab.md)**. **Just below** and **At limit** differ
 by one error. **Stale window** shows why improving the counts alone may
 still leave the release owner without enough evidence.
 
-![Checking the last eligible count against the original hold](images/what-if.png)
+![Testing a hypothetical error count against the original hold](images/what-if.png)
 
 Use [a JSON snapshot](release-evaluation.md#replay-a-json-snapshot) to try
 another cohort. On a saved review, open [Discussion](discussion.md) to
@@ -86,7 +86,7 @@ grants = {
 with os.fdopen(os.open(folder / "keys.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as out:
     json.dump(grants, out, indent=2)
 PY
-python -m aetheragents.studio --identities "$STUDIO_DIR/keys.json" \
+runefleet studio --identities "$STUDIO_DIR/keys.json" \
   --workspace checkout --database "$STUDIO_DIR/studio.sqlite3" \
   --shadow --retention-days 30 --max-tokens 20000 --max-cost-usd 0.50
 ```
@@ -122,9 +122,9 @@ endpoint and subject IDs with values from your access service.
 
 ```python
 from pathlib import Path
-from aetheragents.studio import create_studio_app
-from aetheragents.studio_sso import OIDCResolver
-from aetheragents.workspace import Identity, StudioSettings
+from runefleet.studio import create_studio_app
+from runefleet.studio_sso import OIDCResolver
+from runefleet.workspace import Identity, StudioSettings
 
 resolver = OIDCResolver(
     issuer="https://id.example.org/",
@@ -161,9 +161,9 @@ including it in the reference set. Keep reference labels separate from the
 blinded pack. With the guide's files, run
 
 ```sh
-python -m aetheragents.release_eval --cases labels.jsonl --observations observations.jsonl \
+python -m runefleet.release_eval --cases labels.jsonl --observations observations.jsonl \
   --require-id regression --require-id fresh --gate --json comparison.json
-python -m aetheragents.studio --pilot-cases labels.jsonl --pilot-observations observations.jsonl
+runefleet studio --pilot-cases labels.jsonl --pilot-observations observations.jsonl
 ```
 
 Use the case IDs from your locked manifest for a real study. Studio scores
@@ -209,7 +209,7 @@ and 100 consecutive cases. A timing or cost claim needs measured observations.
 ```sh
 python -m pip install -e '.[dev,server,sso]'
 python -m pytest
-python -m aetheragents.release_eval --gate
+python -m runefleet.release_eval --gate
 python -m scripts.benchmark_studio
 ```
 

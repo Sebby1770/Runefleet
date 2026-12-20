@@ -17,10 +17,12 @@ from fastapi import Depends, HTTPException, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import Field
 
+from .batches import mount_batches
 from .blueprint_api import BlueprintStore
 from .core.agent import Agent, AgentResult
 from .core.workflow import GraphEvent, GraphResult, NodeResult, WorkflowGraph
 from .costs import estimate_cost
+from .deployments import mount_deployments
 from .llm.base import LLMProvider, StreamEvent, Usage, _managed_stream
 from .runstore import LostLease, RunConflict, RunStore, digest
 from .server import _error
@@ -417,6 +419,9 @@ def mount_runs(
             raise HTTPException(429, str(exc)) from exc
         except PermissionError as exc:
             raise HTTPException(403, str(exc)) from exc
+
+    mount_batches(app, settings, authorize, worker)
+    mount_deployments(app, store, blueprints, authorize, worker.start, handled)
 
     def response(payload: dict[str, Any], status: int = 200) -> JSONResponse:
         return JSONResponse(payload, status_code=status, headers={"Cache-Control": "no-store"})

@@ -5,7 +5,7 @@ when tasks depend on multiple results, independent branches can run in
 parallel, or completed work should survive an interrupted run.
 
 ```python
-from aetheragents import Agent, MockProvider, WorkflowGraph
+from runefleet import Agent, MockProvider, WorkflowGraph
 
 graph = WorkflowGraph(
     agents=[

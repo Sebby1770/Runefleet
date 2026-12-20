@@ -2,7 +2,7 @@
 
 LiteLLM gives a single OpenAI-style interface to 100+ models (OpenAI,
 Anthropic, Gemini, local models via Ollama, ...). It is an *optional* dependency
-- install it with ``pip install 'aetheragents[litellm]'``. Importing this module
+- from the Runefleet checkout run ``python -m pip install '.[litellm]'``. Importing this module
 never imports litellm; the import happens lazily when a provider is created.
 """
 
@@ -44,7 +44,7 @@ class LiteLLMProvider(LLMProvider):
             import litellm  # noqa: F401
         except ImportError as exc:  # pragma: no cover - depends on env
             raise ProviderError(
-                "litellm is not installed. Install it with: pip install 'aetheragents[litellm]'"
+                "litellm is not installed. In the Runefleet checkout, run python -m pip install '.[litellm]'"
             ) from exc
         self._litellm = litellm
         self.model = model

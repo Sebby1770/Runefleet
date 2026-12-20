@@ -12,7 +12,7 @@ def check(page: Page, url: str) -> None:
     page.set_default_timeout(7000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(url)
+    page.goto(url + "#builder")
     dialog = page.get_by_role("dialog")
     graph = page.get_by_role("group", name="Editable workflow graph")
     library = page.get_by_role("button", name="Open workflow library")

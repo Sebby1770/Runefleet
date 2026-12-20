@@ -1,7 +1,7 @@
 # Release review and evaluation
 
 A release review answers whether to keep a rollout on hold, ask for more
-evidence, or invite the owner to review expansion. AetherAgents has no
+evidence, or invite the owner to review expansion. Runefleet has no
 deployment permission in this workflow. The example team, commit and telemetry
 are synthetic. Every fixture uses its original capture time so the same case
 can be replayed later.
@@ -13,8 +13,8 @@ scoring commands only need the base installation.
 
 ```bash
 python -m pip install -e '.[server]'
-python -m aetheragents.release_eval --gate
-python -m aetheragents.studio
+python -m runefleet.release_eval --gate
+runefleet studio
 ```
 
 Open [Release review](http://127.0.0.1:8000/studio/#review) and inspect the evidence for a
@@ -46,11 +46,11 @@ or live review.
 ```bash
 python - <<'PY'
 from pathlib import Path
-from aetheragents.release import fixture
+from runefleet.release import fixture
 
 Path("checkout.json").write_text(fixture("regression").model_dump_json(indent=2), encoding="utf-8")
 PY
-python -m aetheragents.studio --evidence-file checkout.json --shadow
+runefleet studio --evidence-file checkout.json --shadow
 ```
 
 Only the server can configure a trusted file or live connector. In the recorded
@@ -60,7 +60,7 @@ example to exercise the same comparison without opening a server.
 ```python
 import asyncio
 
-from aetheragents.release import ReleaseEvidence, fixture, review
+from runefleet.release import ReleaseEvidence, fixture, review
 
 async def compare():
     baseline = await review(fixture("regression"), scope="payments")
@@ -149,7 +149,7 @@ never supplies connector URLs, commit selectors or tokens.
 With those variables set and a Studio identities file for the workspace, run
 
 ```bash
-python -m aetheragents.studio --live --shadow --workspace payments --identities identities.json
+runefleet studio --live --shadow --workspace payments --identities identities.json
 ```
 
 Use the recorded sample above as the telemetry shape. The connector accepts
@@ -185,8 +185,8 @@ to verified facts. The policy engine always owns the verdict.
 import asyncio
 import json
 
-from aetheragents import Agent, MockProvider, register_model_cost
-from aetheragents.release import fixture, review
+from runefleet import Agent, MockProvider, register_model_cost
+from runefleet.release import fixture, review
 
 register_model_cost("offline-review", 0.0, 0.0)
 
@@ -204,9 +204,9 @@ print(result["claims"], result["cost_usd"])
 ```
 
 For a server-managed integration, supply this factory and `model_revision`
-through `aetheragents.workspace.StudioSettings` with the correct
+through `runefleet.workspace.StudioSettings` with the correct
 `source_workspace`, then call `create_studio_app(settings=settings)` from
-`aetheragents.studio`. Approve the provider's data access before using
+`runefleet.studio`. Approve the provider's data access before using
 private source names. Change the revision whenever the model, deployment,
 instructions or configuration changes. Use `challenge=False` in Python for
 the single-model variant.
@@ -230,7 +230,7 @@ cutoff constant across all four arms.
 
 ```python
 from pathlib import Path
-from aetheragents.release_eval import builtin_cases
+from runefleet.release_eval import builtin_cases
 
 cases = [c.model_copy(update={"group": "consecutive"}) for c in builtin_cases()[:2]]
 Path("labels.jsonl").write_text(
@@ -239,7 +239,7 @@ Path("labels.jsonl").write_text(
 ```
 
 ```bash
-python -m aetheragents.release_eval --cases labels.jsonl --blind-out pack.jsonl --json owner-report.json
+python -m runefleet.release_eval --cases labels.jsonl --blind-out pack.jsonl --json owner-report.json
 ```
 
 Give reviewers the blinded pack. It contains tokenized evidence without
@@ -254,7 +254,7 @@ For the synthetic round trip only, generate the corresponding observations.
 
 ```python
 from pathlib import Path
-from aetheragents.release_eval import ARMS, ReviewCase, ReviewObservation
+from runefleet.release_eval import ARMS, ReviewCase, ReviewObservation
 
 labels = Path("labels.jsonl").read_text(encoding="utf-8").splitlines()
 with Path("observations.jsonl").open("w", encoding="utf-8") as stream:
@@ -274,7 +274,7 @@ with Path("observations.jsonl").open("w", encoding="utf-8") as stream:
 ```
 
 ```bash
-python -m aetheragents.release_eval --cases labels.jsonl --observations observations.jsonl \
+python -m runefleet.release_eval --cases labels.jsonl --observations observations.jsonl \
   --require-id regression --require-id fresh --gate --json comparison.json
 ```
 

@@ -10,20 +10,6 @@
 .brand {
   height: 78px;
 }
-.brand-sigil {
-  background: linear-gradient(150deg, #8b74ff, #5b41cd);
-  width: 37px;
-  height: 37px;
-  border-radius: 12px;
-  box-shadow: 0 3px 6px #684ad02b;
-}
-.brand-sigil i,
-.brand-sigil i:nth-child(n) {
-  width: 10px;
-  height: 28px;
-  top: 50%;
-  border: 1.7px solid #fff;
-}
 .sidebar-nav {
   padding-top: 13px;
 }
@@ -69,7 +55,7 @@
   .brand {
     padding-left: 14px;
   }
-  .brand-sigil {
+  .brand img {
     width: 32px;
     height: 32px;
   }

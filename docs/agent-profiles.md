@@ -8,7 +8,7 @@ From the checkout, start a local workspace with the [Action finder example](../e
 
 ```sh
 python -m pip install -e '.[server]'
-python -m aetheragents.studio --agent-file examples/studio_agents.py
+runefleet studio --agent-file examples/studio_agents.py
 ```
 
 1. In [Builder](http://127.0.0.1:8000/studio/#builder), choose **Meeting digest** from the workflow library.
@@ -34,8 +34,8 @@ For a model-backed example, install `python -m pip install -e '.[server,litellm]
 ```python
 import os
 
-from aetheragents import Agent, LiteLLMProvider, max_length
-from aetheragents.agent_profiles import AgentProfile
+from runefleet import Agent, LiteLLMProvider, max_length
+from runefleet.agent_profiles import AgentProfile
 
 def reviewer() -> Agent:
     return Agent(
@@ -82,14 +82,14 @@ Keep secrets out of public metadata, inputs, outputs and workflow definitions. P
 
 ## Embed or run from Python
 
-`create_studio_app(agent_file="profiles.py", settings=settings)` loads the same registry. For an embedded HTTP server, pass `studio_agent_file="profiles.py"` to `aetheragents.server.create_app`. Set `StudioSettings.workflow_workspace` to the authorized workspace.
+`create_studio_app(agent_file="profiles.py", settings=settings)` loads the same registry. For an embedded HTTP server, pass `studio_agent_file="profiles.py"` to `runefleet.server.create_app`. Set `StudioSettings.workflow_workspace` to the authorized workspace.
 
 To use a [Builder JSON export](workflow-builder.md) directly, the core package and any dependencies of your trusted file are sufficient.
 
 ```python
 import json
 from pathlib import Path
-from aetheragents.agent_profiles import load_agent_profiles
+from runefleet.agent_profiles import load_agent_profiles
 
 definition = json.loads(Path("meeting-digest.json").read_text(encoding="utf-8"))
 profiles = load_agent_profiles("examples/studio_agents.py")

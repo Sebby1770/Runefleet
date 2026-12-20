@@ -5,7 +5,7 @@ Run: python examples/consensus_team.py
 
 import asyncio
 
-from aetheragents import Agent, Blackboard, MockProvider, Orchestrator, ToolCache, tool
+from runefleet import Agent, Blackboard, MockProvider, Orchestrator, ToolCache, tool
 
 
 @tool()

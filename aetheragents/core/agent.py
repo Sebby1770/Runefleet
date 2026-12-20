@@ -17,7 +17,7 @@ import json
 import math
 import threading
 import time
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import aclosing, asynccontextmanager
 from copy import deepcopy
 from dataclasses import replace
@@ -232,7 +232,7 @@ def render_trace_html(data: dict[str, Any]) -> str:
         "<html lang='en'>\n"
         "<head>\n"
         "<meta charset='utf-8'/>\n"
-        f"<title>AetherAgents trace — {agent}</title>\n"
+        f"<title>Runefleet trace — {agent}</title>\n"
         "<style>\n"
         "body{font-family:system-ui,sans-serif;margin:24px;color:#122;background:#f7f7f4;}\n"
         "h1{font-size:1.4rem;margin:0 0 8px;}\n"
@@ -322,7 +322,7 @@ class Agent:
         provider: LLMProvider,
         *,
         instructions: str = "",
-        tools: ToolRegistry | list[Tool | Callable[..., Any]] | None = None,
+        tools: ToolRegistry | Sequence[Tool | Callable[..., Any]] | None = None,
         memory: Any | None = None,
         model: str | None = None,
         max_steps: int = 8,

@@ -384,7 +384,15 @@ def pilot_summary(cases_path: Path, observations_path: Path) -> dict[str, Any]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser()
+    configure_parser(parser)
+    return _run_cli(parser, parser.parse_args(argv))
+
+
+def configure_parser(parser: argparse.ArgumentParser) -> None:
+    """Share the arguments between the module entry point and the main CLI."""
+    parser.description = __doc__
+    parser.set_defaults(func=lambda args: _run_cli(parser, args))
     parser.add_argument("--cases", type=Path, help="Read versioned ReviewCase JSONL")
     parser.add_argument("--observations", type=Path, help="Score blinded ReviewObservation JSONL")
     parser.add_argument("--blind-out", type=Path, help="Write tokenized, unlabeled cases as JSONL")
@@ -392,7 +400,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--gate", action="store_true", help="Exit 1 on a failed evaluation")
     parser.add_argument("--json", type=Path, help="Save the report instead of printing")
-    args = parser.parse_args(argv)
+
+
+def _run_cli(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     paths = [
         path.resolve()
         for path in (args.cases, args.observations, args.blind_out, args.json)

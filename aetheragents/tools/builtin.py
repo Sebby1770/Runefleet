@@ -87,7 +87,9 @@ def http_get(url: str, max_bytes: int = 65536) -> str:
     scheme = urlparse(url).scheme.lower()
     if scheme not in ("http", "https"):
         raise ToolError(f"Only http/https URLs are allowed, got scheme {scheme!r}")
-    req = urllib.request.Request(url, headers={"User-Agent": "aetheragents/0.3"})
+    from .. import __version__
+
+    req = urllib.request.Request(url, headers={"User-Agent": f"Runefleet/{__version__}"})
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310 - scheme checked above
             body = resp.read(max_bytes)

@@ -1,8 +1,8 @@
-"""AetherAgents - a lightweight, provider-agnostic multi-agent framework.
+"""Runefleet - a lightweight, provider-agnostic multi-agent framework.
 
 Quick start::
 
-    from aetheragents import Agent, MockProvider, tool
+    from runefleet import Agent, MockProvider, tool
 
     @tool()
     def add(a: int, b: int) -> int:
@@ -87,7 +87,7 @@ from .llm import (
 from .telemetry import configure_tracing, span
 from .tools import builtin_tools, file_tools
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 __all__ = [
     "__version__",

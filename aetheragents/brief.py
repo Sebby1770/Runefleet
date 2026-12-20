@@ -39,10 +39,6 @@ header,figcaption,.arm,.ledger,.brand,.headline{display:flex;align-items:center;
 header,figcaption,.headline{justify-content:space-between}
 header{padding-bottom:21px;border-bottom:1px solid var(--line)}
 .brand{font-size:1.1rem;letter-spacing:-.04em;font-weight:700;gap:8px}
-.mark{width:25px;height:25px;position:relative}
-.mark:before,.mark:after{content:"";position:absolute;inset:7px 0;transform:rotate(45deg);
- border:2px solid #7253d0;border-radius:100%}
-.mark:after{transform:rotate(-45deg)}
 small,dt,.cap,.source{font-size:.74rem;font-weight:650;letter-spacing:.075em;
  text-transform:uppercase;color:var(--muted)}
 .source{background:#f2effc;color:#614697;padding:5px 10px;border-radius:6px}
@@ -234,7 +230,10 @@ def _render(
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} · Release brief</title><style>{_CSS}</style></head>
 <body><main>
-<header><div class="brand"><i aria-hidden="true" class="mark"></i>AetherAgents</div>
+<header><div class="brand"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 48 48">
+<rect width="48" height="48" rx="13" fill="#211e3f"/>
+<path fill="#af9bff" d="M8 14 20 7h15l5 8-7 10-7 2 10 13H25l-9-13 4-7h8l4-6z"/>
+<path fill="#78ede5" d="M12 19h9l-8 20H5z"/></svg>Runefleet</div>
 <span class="source">{source}</span></header>
 <div class="headline"><h1>{title}</h1><small>Release brief · All times UTC</small></div>
 {history}{disclaimer}

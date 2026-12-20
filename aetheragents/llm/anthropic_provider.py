@@ -1,6 +1,6 @@
 """A native Anthropic (Claude) provider using the official ``anthropic`` SDK.
 
-Optional dependency - install with ``pip install 'aetheragents[anthropic]'``.
+From the Runefleet checkout, run ``python -m pip install '.[anthropic]'``.
 The SDK is imported lazily; the message/tool conversion helpers below are pure
 functions so they can be tested without it.
 
@@ -143,8 +143,8 @@ class AnthropicProvider(LLMProvider):
                 import anthropic
             except ImportError as exc:
                 raise ProviderError(
-                    "anthropic is not installed. Install it with: "
-                    "pip install 'aetheragents[anthropic]'"
+                    "anthropic is not installed. In the Runefleet checkout, run "
+                    "python -m pip install '.[anthropic]'"
                 ) from exc
             client = (
                 anthropic.AsyncAnthropic(api_key=api_key) if api_key else anthropic.AsyncAnthropic()

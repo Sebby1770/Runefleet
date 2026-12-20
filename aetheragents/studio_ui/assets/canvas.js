@@ -371,5 +371,5 @@
       },
     };
   }
-  window.WorkflowCanvas = { create };
+  window.WorkflowCanvas = { create, layout };
 })();

@@ -1,6 +1,6 @@
 """Optional FastAPI transport for agents, with bounded and cancellable runs.
 
-Install ``aetheragents[server]`` and serve ``create_app({name: agent})`` with
+Install ``runefleet[server]`` and serve ``create_app({name: agent})`` with
 an ASGI server. FastAPI stays optional; importing this module needs only core
 dependencies. Agent routes can require a Bearer token via ``api_key=``.
 """
@@ -188,12 +188,12 @@ def create_app(
         from fastapi.responses import JSONResponse
     except ImportError as exc:  # pragma: no cover - depends on env
         raise ImportError(
-            "FastAPI is not installed. Install it with: pip install 'aetheragents[server]'"
+            "FastAPI is not installed. In the Runefleet checkout, run python -m pip install '.[server]'"
         ) from exc
 
     from . import __version__
 
-    app = FastAPI(title="AetherAgents", version=__version__)
+    app = FastAPI(title="Runefleet", version=__version__)
     registry = dict(agents)
     running = 0
     admission_lock = threading.Lock()

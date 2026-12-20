@@ -3,7 +3,7 @@
 import asyncio
 import json
 
-from aetheragents import Agent, MockProvider, arun_cases
+from runefleet import Agent, MockProvider, arun_cases
 
 
 def build_agent() -> Agent:

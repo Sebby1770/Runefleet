@@ -1,6 +1,6 @@
 # Simulate a release review
 
-Open a review in [Studio](../README.md#try-aetheragents-studio) and choose **What if**.
+Open a review in [Studio](../README.md#try-runefleet-studio) and choose **What if**.
 Viewers can explore changes even while new runs are paused. The simulator
 compares the original release decision with a hypothetical one. Neither a
 simulation nor an eligible verdict authorizes a rollout.
