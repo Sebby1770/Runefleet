@@ -6,14 +6,14 @@ Runs fully offline with MockProvider - no API key required::
 
 To use a real model instead, install the extra and swap the provider::
 
-    pip install 'aetheragents[litellm]'
+    python -m pip install '.[litellm]'
     export OPENAI_API_KEY=sk-...
 
-    from aetheragents import LiteLLMProvider
+    from runefleet import LiteLLMProvider
     provider = LiteLLMProvider("gpt-4o")
 """
 
-from aetheragents import Agent, MockProvider, tool
+from runefleet import Agent, MockProvider, tool
 
 
 @tool()
@@ -23,7 +23,7 @@ def multiply(a: int, b: int) -> int:
 
 
 def build_agent() -> Agent:
-    """Factory used by ``aetheragents run --agent-file examples/quickstart.py``."""
+    """Factory used by ``runefleet run --agent-file examples/quickstart.py``."""
     # The mock is scripted: first it asks to call `multiply`, then it answers.
     provider = MockProvider(
         [

@@ -7,7 +7,7 @@ Use [Replay run](run-replay.md) to step through a terminal recording. [Test lab]
 ## Start a local runtime
 
 ```sh
-python -m aetheragents.studio --database ./studio.sqlite3 --retention-days 30
+runefleet studio --database ./studio.sqlite3 --retention-days 30
 ```
 
 Runs created in [Builder](workflow-builder.md) use this same journal. Each run keeps the ID of the exact published version that was selected. Later edits leave queued jobs unchanged. [Compare two runs](run-comparison.md) to trace a change across agents or open [Insights](workspace-insights.md) for workspace totals.
@@ -19,8 +19,8 @@ The CLI defaults to `~/.local/share/aetheragents/studio.sqlite3` for local use o
 ```python
 from pathlib import Path
 
-from aetheragents.studio import create_studio_app
-from aetheragents.workspace import StudioSettings
+from runefleet.studio import create_studio_app
+from runefleet.workspace import StudioSettings
 
 app = create_studio_app(
     settings=StudioSettings(

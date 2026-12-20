@@ -1,45 +1,86 @@
-# AetherAgents
+# Runefleet
 
-**A lightweight, provider-agnostic multi-agent orchestration framework for Python.**
+**Build a team of Python agents, test it on real inputs, and serve the version that passed.**
 
-[![CI](https://github.com/Sebby1770/AetherAgents/actions/workflows/ci.yml/badge.svg)](https://github.com/Sebby1770/AetherAgents/actions/workflows/ci.yml)
+[![CI](https://github.com/Sebby1770/Runefleet/actions/workflows/ci.yml/badge.svg)](https://github.com/Sebby1770/Runefleet/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-AetherAgents lets you build tool-using agents and compose them into teams, with a
-tiny core (only `pydantic`) and **zero required network dependencies**. Drop in a
-real model via [LiteLLM](https://docs.litellm.ai) when you're ready — or stay
-fully offline with the built-in deterministic `MockProvider` for tests and demos.
+Runefleet brings a Python SDK and a visual workflow editor into one local
+workspace. Trace a surprising output back to its agent, turn that input into
+a regression test, and change the workflow behind a stable URL. The SDK core
+requires only Pydantic. Studio, model providers and telemetry are optional.
+
+![Runefleet command center with a five-agent workflow, recent runs and a tested endpoint](docs/images/command-center.png)
+
+[Mobile preview](docs/images/command-center-mobile.png) · [Python SDK](#python-sdk) · [HTTP client](docs/client.md) · [Upgrading from AetherAgents](docs/migration.md)
+
+## Try Runefleet Studio
+
+Use Python 3.10 or newer. From a terminal, run these commands to start a
+temporary Studio with sample data and no API keys.
+
+```sh
+git clone https://github.com/Sebby1770/Runefleet.git
+cd Runefleet
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[server]'
+runefleet demo --port 8000
+```
+
+On Windows, activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell.
+If port 8000 is busy, run `runefleet demo` and open the address it prints.
+
+### Follow a change from a failed test to a working endpoint
+
+1. Open [Command center](http://127.0.0.1:8000/studio/). The demo runs three
+   batches and two endpoint requests through the offline workflow engine.
+   Select an agent on the map to see how it gets its inputs.
+2. Choose **Explore the regression**. Version 2 finished running but kept two
+   copies of the same task. **Compare outputs** shows the change from version 1.
+   The run completion metric tracks execution. Test reports measure output quality.
+3. Open [weekly-digest](http://127.0.0.1:8000/studio/#deployments/weekly-digest).
+   Version 3 passed all five checks. Select **Send request**, then try **Roll back
+   to v1** and send the same input again. Inspect the revision on each request.
+4. Open [Batches](http://127.0.0.1:8000/studio/#batches) to import a CSV or JSON
+   dataset, inspect each result, and export the outputs in the original row order.
+
+![The weekly-digest endpoint with its request history, rollback control and Python client](docs/images/deployments.png)
+
+Press Ctrl+C to end the demo and discard its temporary database. Start
+`runefleet studio` for a persistent local workspace. Neither command publishes
+a public service. See [workspace setup](docs/release-studio.md) before sharing
+a server.
+
+### Call the workflow from Python
+
+With the demo running on port 8000, use another terminal in the same environment.
 
 ```python
-from aetheragents import Agent, MockProvider, tool
+from runefleet.client import FleetClient
 
-@tool()
-def add(a: int, b: int) -> int:
-    "Add two numbers."
-    return a + b
-
-agent = Agent("calc", MockProvider([[("add", {"a": 2, "b": 2})], "It's 4."]), tools=[add])
-print(agent.run("What is 2 + 2?").output)   # -> It's 4.
+fleet = FleetClient("http://127.0.0.1:8000")
+run = fleet.submit(
+    "weekly-digest",
+    "Book the launch review. Confirm the budget. Book the launch review.",
+    request_key="review-001",
+)
+result = fleet.wait_run(run.id, timeout=60)
+print(result.outputs["actions"])
 ```
 
-## Try AetherAgents Studio
+Use a new request key for each new task. Retrying the same request with the
+same key returns its original run, even after a version change.
+Read the [deployment guide](docs/deployments.md), [batch guide](docs/batches.md)
+and [typed client reference](docs/client.md) for permissions, limits and examples.
 
-Build a workflow on a canvas and run it locally. The **Meeting digest** starter
-sends your notes to three agents in parallel. They produce a brief, a checklist
-and a list of recurring terms. A final agent combines the results in the order
-you choose. The starter works offline without an API key.
+### Create your own workflow
 
-From this checkout, in a Python 3.10+ virtual environment, run
-
-```bash
-python -m pip install -e '.[server]'
-python -m aetheragents.studio
-```
-
-Open [Studio on localhost](http://127.0.0.1:8000/studio/). In a new workspace,
-select **Save & run → Start run** to try the sample. **Workflow output** lets
-you read, copy or download the digest and inspect any intermediate result.
+In a fresh `runefleet studio` workspace, select **Save & run → Start run**
+to try **Meeting digest**. It sends meeting notes to three agents in parallel.
+They produce a brief, a checklist and a list of recurring terms. A final agent
+combines the results in the order you choose. All five steps work offline.
 
 ![Studio Builder showing three parallel branches from Notes to Digest and a panel for editing the selected agent](docs/images/builder.png)
 
@@ -59,7 +100,7 @@ you read, copy or download the digest and inspect any intermediate result.
 
 ### Catch a workflow regression
 
-In **Meeting digest**, select **Test workflow** (the flask button), save the
+In **Builder**, open the **Meeting digest** starter, select **Test workflow** (the flask button), save the
 workflow if prompted, and run the three suggested cases. The first version
 should pass all five checks.
 
@@ -71,11 +112,11 @@ should pass all five checks.
    jump to the step that produced it. Replay reads recorded events and
    makes no new provider calls.
 
-![Studio replay showing two parallel branches in the Release plan workflow](docs/images/run-replay.png)
+![Replay of the stage responsible for the duplicate tasks](docs/images/run-replay.png)
 
 [Build your own test suite](docs/workflow-tests.md) from a recorded run,
 share a report with your workspace or run exported tests in CI with
-`python -m aetheragents.workflow_tests workflow.json tests.json`.
+`python -m runefleet.workflow_tests workflow.json tests.json`.
 The [replay guide](docs/run-replay.md) explains the timeline and controls.
 
 ### Review a release
@@ -113,7 +154,24 @@ and [HTTP load check](docs/studio-benchmark.md).
 
 ---
 
-## Why AetherAgents
+## Python SDK
+
+A single agent can use tools and a deterministic provider. Change providers
+to integrate a hosted model when you are ready.
+
+```python
+from runefleet import Agent, MockProvider, tool
+
+@tool()
+def add(a: int, b: int) -> int:
+    "Add two numbers."
+    return a + b
+
+agent = Agent("calc", MockProvider([[("add", {"a": 2, "b": 2})], "It's 4."]), tools=[add])
+print(agent.run("What is 2 + 2?").output)   # -> It's 4.
+```
+
+## Why Runefleet
 
 | | |
 |---|---|
@@ -130,21 +188,21 @@ and [HTTP load check](docs/studio-benchmark.md).
 | 💰 **Cost tracking** | `result.cost_usd` estimates spend per run; export full traces as JSON or **self-contained HTML**. |
 | ✅ **Testable** | Deterministic mock provider, offline **eval harness**, and a full unit suite — no API keys. |
 | 🔭 **Observable & resilient** | Optional OpenTelemetry, step traces, `RetryingProvider`, `CircuitBreakerProvider`, `FallbackProvider`, `RateLimitedProvider`, Mermaid team diagrams. |
-| ⌨️ **CLI** | `aetheragents run` (including `--agent-file`), `eval --html`, `trace`, `version`, and `doctor`. |
+| ⌨️ **CLI** | `runefleet run` (including `--agent-file`), `eval --html`, `trace`, `version`, and `doctor`. |
 | 🔁 **Eval, supervise, breaker** | JSON-shape eval (`expect_json` / `expect_json_keys`), `Orchestrator.supervise`, thread-safe `CircuitBreakerProvider`, `RateLimitedProvider`. |
 
 ## Install
 
-```bash
-pip install aetheragents                 # tiny core (pydantic only)
-pip install 'aetheragents[litellm]'      # 100+ models via LiteLLM
-pip install 'aetheragents[anthropic]'    # Claude via the official Anthropic SDK
-pip install 'aetheragents[chroma]'       # ChromaDB-backed long-term memory
-pip install 'aetheragents[server]'       # FastAPI HTTP server
-pip install 'aetheragents[all,dev]'      # everything + test/lint tooling
-```
+Install from this checkout. Choose the extras your project uses.
 
-> Until it's published to PyPI, install from source: `pip install -e '.[dev]'`.
+```bash
+pip install -e .              # tiny core (pydantic only)
+pip install '.[litellm]'      # 100+ models via LiteLLM
+pip install '.[anthropic]'    # Claude via the official Anthropic SDK
+pip install '.[chroma]'       # ChromaDB-backed long-term memory
+pip install '.[server]'       # FastAPI HTTP server
+pip install '.[all,dev]'      # everything + test/lint tooling
+```
 
 ## Core concepts
 
@@ -156,7 +214,7 @@ run returns a structured `AgentResult` with the final output, a step-by-step
 trace and token usage.
 
 ```python
-from aetheragents import Agent, LiteLLMProvider, tool
+from runefleet import Agent, LiteLLMProvider, tool
 
 @tool()
 def get_weather(city: str) -> str:
@@ -165,7 +223,7 @@ def get_weather(city: str) -> str:
 
 agent = Agent(
     "assistant",
-    LiteLLMProvider("gpt-4o"),               # needs: pip install 'aetheragents[litellm]'
+    LiteLLMProvider("gpt-4o"),               # needs: pip install '.[litellm]'
     instructions="You are a helpful assistant.",
     tools=[get_weather],
     max_steps=6,
@@ -180,14 +238,14 @@ for step in result.steps:
 Prefer Claude natively? Swap the provider:
 
 ```python
-from aetheragents import AnthropicProvider     # needs: pip install 'aetheragents[anthropic]'
+from runefleet import AnthropicProvider     # needs: pip install '.[anthropic]'
 agent = Agent("assistant", AnthropicProvider("claude-sonnet-5"), tools=[get_weather])
 ```
 
 Wrap any provider for resilience:
 
 ```python
-from aetheragents import (
+from runefleet import (
     CircuitBreakerProvider,
     FallbackProvider,
     RateLimitedProvider,
@@ -254,7 +312,7 @@ Or start from the built-ins — a safe AST-based calculator (no `eval`), a UTC
 clock, and a capped HTTP fetcher:
 
 ```python
-from aetheragents import builtin_tools
+from runefleet import builtin_tools
 agent = Agent("helper", provider, tools=builtin_tools())
 ```
 
@@ -262,7 +320,7 @@ Need file access? `file_tools` confines reads/writes to a sandbox directory
 (traversal, absolute paths and symlink escapes are rejected):
 
 ```python
-from aetheragents import file_tools
+from runefleet import file_tools
 agent = Agent("writer", provider, tools=file_tools("./workspace"))
 agent = Agent("reader", provider, tools=file_tools("./docs", readonly=True))
 ```
@@ -273,7 +331,7 @@ Validate or transform what goes into and comes out of an agent. A guardrail is
 any `(str) -> str` callable; raise `GuardrailError` to block the run:
 
 ```python
-from aetheragents import Agent, blocklist, max_length, redact
+from runefleet import Agent, blocklist, max_length, redact
 
 agent = Agent(
     "support",
@@ -290,7 +348,7 @@ unknown models). Cap spend per agent or per run — exceeding the budget raises
 `BudgetExceeded` (unknown models count as `$0` so MockProvider stays offline-friendly):
 
 ```python
-from aetheragents import Agent, BudgetExceeded, register_model_cost
+from runefleet import Agent, BudgetExceeded, register_model_cost
 
 agent = Agent("assistant", provider, max_cost_usd=0.05)
 try:
@@ -328,7 +386,7 @@ agent = Agent(
 
 ```python
 import asyncio
-from aetheragents import Agent, MockProvider, Orchestrator, keyword_router
+from runefleet import Agent, MockProvider, Orchestrator, keyword_router
 
 team = Orchestrator([
     Agent("researcher", MockProvider(handler=lambda m: "facts...")),
@@ -390,7 +448,7 @@ manager = Agent("manager", provider, tools=[team["researcher"].as_tool()])
 ### Sessions & forks
 
 ```python
-from aetheragents import Session
+from runefleet import Session
 
 session = Session("support-42", path="sessions/support-42.json")
 agent.run("My printer is on fire", session=session)
@@ -409,8 +467,8 @@ session.compact(keep_last=4)
 ### Offline eval
 
 ```python
-from aetheragents import Agent, MockProvider
-from aetheragents.eval import run_cases
+from runefleet import Agent, MockProvider
+from runefleet.eval import run_cases
 
 agent = Agent("demo", MockProvider(["hello world", "42"]))
 report = run_cases(agent, [
@@ -433,19 +491,19 @@ report = run_cases(agent, [
 ### CLI
 
 ```bash
-aetheragents version
-aetheragents doctor                          # which extras are installed?
-aetheragents run --agent demo "hello"        # offline MockProvider demo
-aetheragents run --agent-file examples/quickstart.py --factory build_agent "What is 6 times 7?"
-aetheragents run "hello" --html-trace traces/run.html
-aetheragents eval examples/eval_cases.jsonl --html report.html
-aetheragents trace traces/last-run.json      # JSON -> self-contained HTML
+runefleet version
+runefleet doctor                          # which extras are installed?
+runefleet run --agent demo "hello"        # offline MockProvider demo
+runefleet run --agent-file examples/quickstart.py --factory build_agent "What is 6 times 7?"
+runefleet run "hello" --html-trace traces/run.html
+runefleet eval examples/eval_cases.jsonl --html report.html
+runefleet trace traces/last-run.json      # JSON -> self-contained HTML
 ```
 
 ### Memory
 
 ```python
-from aetheragents import Agent, MemoryManager, MockProvider
+from runefleet import Agent, MemoryManager, MockProvider
 
 mem = MemoryManager("assistant")            # in-memory vector store by default
 agent = Agent("assistant", MockProvider(["ok"]), memory=mem)
@@ -456,8 +514,8 @@ agent.run("Remember: my favourite colour is teal.")
 Use ChromaDB for persistence:
 
 ```python
-from aetheragents import MemoryManager
-from aetheragents.core.memory import ChromaVectorStore   # needs [chroma]
+from runefleet import MemoryManager
+from runefleet.core.memory import ChromaVectorStore   # needs [chroma]
 
 mem = MemoryManager("assistant", vector_store=ChromaVectorStore("assistant"))
 ```
@@ -465,8 +523,8 @@ mem = MemoryManager("assistant", vector_store=ChromaVectorStore("assistant"))
 ### Serving over HTTP
 
 ```python
-from aetheragents import Agent, MockProvider
-from aetheragents.server import create_app     # needs [server]
+from runefleet import Agent, MockProvider
+from runefleet.server import create_app     # needs [server]
 
 app = create_app({"echo": Agent("echo", MockProvider(default="hi"))})
 # uvicorn mymodule:app
@@ -476,22 +534,26 @@ app = create_app({"echo": Agent("echo", MockProvider(default="hi"))})
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    A[Studio Builder] --> W[Versioned workflow]
+    W --> R[Durable run queue]
+    B[Batch inputs] --> R
+    R --> G[Workflow graph]
+    G --> N[Agents and tools]
+    N --> J[SQLite event journal]
+    J --> T[Test lab]
+    J --> I[Replay and insights]
+    T -->|Passing report| D[Endpoint revision]
+    C[Python client] --> D
+    D -->|Pinned workflow| R
 ```
-                ┌─────────────────────────────────────────────┐
-                │                Orchestrator                  │
-                │ sequential · parallel · route · debate · map-reduce · handoff · supervise │
-                └───────────────┬──────────────┬──────────────┘
-                                │              │
-                        ┌───────▼──────┐ ┌─────▼────────┐
-                        │    Agent     │ │    Agent     │   reasoning loop
-                        └───┬──────┬───┘ └──────────────┘
-                            │      │
-              ┌─────────────▼─┐  ┌─▼──────────────┐  ┌───────────────────────────┐
-              │ ToolRegistry  │  │ MemoryManager  │  │        LLMProvider        │
-              │ (auto schema) │  │ short + vector │  │ Mock | LiteLLM | Anthropic│
-              │ + built-ins   │  │ + Session      │  │ (+ Retrying/breaker/rate) │
-              └───────────────┘  └────────────────┘  └───────────────────────────┘
-```
+
+The SDK can execute a graph directly without Studio. Studio adds workspace
+permissions, queue limits, checkpoints and a journal for each run. A deployment
+pins the workflow and its tested agent revisions. Each incoming request records
+which revision handled it. See [durable runs](docs/durable-runs.md) for recovery
+limits and [deployments](docs/deployments.md) for rollback behavior.
 
 ### Consensus, workflows, and a shared blackboard
 
@@ -499,7 +561,7 @@ app = create_app({"echo": Agent("echo", MockProvider(default="hi"))})
 A judge can override with a first line of `PICK: <agent name>`:
 
 ```python
-from aetheragents import Agent, Blackboard, FallbackProvider, Orchestrator, ToolCache
+from runefleet import Agent, Blackboard, FallbackProvider, Orchestrator, ToolCache
 
 vote = await orch.consensus("Should we ship?", names=["alpha", "beta", "gamma"], judge="judge")
 vote.winner          # agent name
@@ -526,7 +588,7 @@ held.stopped         # "budget" when the cap halted later steps
 vote = await orch.consensus("Ship?", min_agreement=0.6)
 vote.quorum          # True when the winner's share is at least 0.6
 
-from aetheragents import diff_results
+from runefleet import diff_results
 diff_results(left_result, right_result)["tools_added"]
 
 cache = ToolCache()
@@ -541,7 +603,7 @@ agent = Agent("scribe", provider, tools=cache.wrap_all([word_count]))
 Run independent tasks concurrently, then feed their outputs to a dependent task:
 
 ```python
-from aetheragents import Agent, MockProvider, WorkflowGraph
+from runefleet import Agent, MockProvider, WorkflowGraph
 
 graph = WorkflowGraph(
     [
@@ -585,20 +647,21 @@ The [operations guide](docs/operations.md) covers CLI session resume, workflow
 progress streams, concurrent evaluations, captured costs, and HTTP service limits.
 
 ```bash
-aetheragents workflow --workflow-file examples/workflow_cli.py --dry-run
-aetheragents workflow "Plan a release" --workflow-file examples/workflow_cli.py --events
-aetheragents run "hello" --session runs/chat.json --json
-aetheragents eval examples/eval_cases.jsonl --concurrency 4 --json runs/eval.json
+runefleet workflow --workflow-file examples/workflow_cli.py --dry-run
+runefleet workflow "Plan a release" --workflow-file examples/workflow_cli.py --events
+runefleet run "hello" --session runs/chat.json --json
+runefleet eval examples/eval_cases.jsonl --concurrency 4 --json runs/eval.json
 ```
 
 ```bash
-pip install -e '.[dev,server]'
+pip install -e '.[dev,server,sso]'
+runefleet demo --check
 pytest          # fully offline
 ruff check .    # lint
-aetheragents doctor
+runefleet doctor
 ```
 
-Run the examples:
+Try the examples from the repository root.
 
 ```bash
 python examples/quickstart.py

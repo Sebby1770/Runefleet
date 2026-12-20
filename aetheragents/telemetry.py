@@ -2,7 +2,7 @@
 
 By default :func:`span` is a no-op context manager so the framework has zero
 runtime cost and no hard dependency on OpenTelemetry. Call
-:func:`configure_tracing` (after installing ``aetheragents[telemetry]``) to emit
+:func:`configure_tracing` (after installing ``runefleet[telemetry]``) to emit
 real spans.
 """
 

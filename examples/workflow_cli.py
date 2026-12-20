@@ -1,10 +1,10 @@
 """A workflow factory for CLI runs, dry runs, live events and checkpoint resume.
 
-    aetheragents workflow "Plan a release" --workflow-file examples/workflow_cli.py --events
-    aetheragents workflow --workflow-file examples/workflow_cli.py --dry-run
+    runefleet workflow "Plan a release" --workflow-file examples/workflow_cli.py --events
+    runefleet workflow --workflow-file examples/workflow_cli.py --dry-run
 """
 
-from aetheragents import Agent, MockProvider, WorkflowGraph
+from runefleet import Agent, MockProvider, WorkflowGraph
 
 
 def build_workflow() -> WorkflowGraph:

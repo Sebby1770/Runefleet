@@ -167,10 +167,20 @@ def grade(suite: Suite | dict[str, Any], results: Sequence[GraphResult]) -> dict
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Offline CI gate for portable Builder and test suite exports."""
-    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser = argparse.ArgumentParser()
+    configure_parser(parser)
+    return _run_cli(parser, parser.parse_args(argv))
+
+
+def configure_parser(parser: argparse.ArgumentParser) -> None:
+    """Share the arguments between the module entry point and the main CLI."""
+    parser.description = main.__doc__
+    parser.set_defaults(func=lambda args: _run_cli(parser, args))
     parser.add_argument("definition", type=Path)
     parser.add_argument("suite", type=Path)
-    args = parser.parse_args(argv)
+
+
+def _run_cli(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     try:
         suite = Suite.model_validate_json(args.suite.read_bytes())
         definition = json.loads(args.definition.read_text(encoding="utf-8"))

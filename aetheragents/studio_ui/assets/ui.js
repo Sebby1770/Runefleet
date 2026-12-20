@@ -2,6 +2,14 @@
 (() => {
   "use strict";
   const paths = {
+    deploy:
+      "M4 17l3-3 3 3-3 3-4 1zM10 15l-2-4C11 5 16 3 21 3c0 5-2 10-8 13l-3-1ZM9 10H3l4-4h5m2 9v6l4-4v-5M15 9h.1",
+    pulse: "M2 12h5l3-8 4 16 3-8h5",
+    clock: "M12 3a9 9 0 1 0 .1 0M12 7v5l3 2",
+    pause: "M7 5h3v14H7zM14 5h3v14h-3z",
+    arrow: "M3 12h17m-6-6 6 6-6 6",
+    signal:
+      "M9 7a6 6 0 0 0 0 10M15 7a6 6 0 0 1 0 10M6 4a10 10 0 0 0 0 16M18 4a10 10 0 0 1 0 16M12 10a2 2 0 1 0 .1 0",
     builder: "M3 3h7v7H3zM14 14h7v7h-7zM14 6h7m-3.5-3.5v7M6 14v4h4",
     insights: "M4 19V9m6 10V4m6 15v-6m5 6H2",
     flask: "M8 3h8m-6 0v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8",

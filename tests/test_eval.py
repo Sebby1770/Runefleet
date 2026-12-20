@@ -205,4 +205,4 @@ def test_report_html_self_contained(tmp_path):
     assert "FAIL" in html
     out = report.write_html(tmp_path / "report.html")
     assert out.exists()
-    assert "AetherAgents eval report" in out.read_text(encoding="utf-8")
+    assert "Runefleet eval report" in out.read_text(encoding="utf-8")

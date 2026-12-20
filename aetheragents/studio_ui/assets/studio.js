@@ -1,4 +1,4 @@
-/* AetherAgents Studio. The server owns workflow execution. This client renders its events. */
+/* Runefleet Studio. The server owns workflow execution. This client renders its events. */
 (() => {
   "use strict";
 
@@ -9,6 +9,9 @@
   const savedLimit = 30;
   const promptLimit = 4000;
   const views = {
+    home: ["Command center", "Launch workflows and follow workspace activity."],
+    batches: ["Batches", "Run one workflow across a dataset."],
+    deployments: ["Deployments", "Serve a tested version at a stable endpoint."],
     builder: ["Workflow builder", "Design, version and run an offline agent workflow."],
     tests: ["Test lab", "Run test cases and compare workflow versions."],
     insights: [
@@ -60,6 +63,17 @@
   let builder = null,
     testing = null,
     insights = null;
+  let panels = {};
+  function destroyPanels() {
+    for (const panel of Object.values(panels)) panel.destroy();
+    panels = {};
+  }
+  function showPanel(name) {
+    for (const [id, panel] of Object.entries(panels)) {
+      if (view === id) panel.show(name.split("/").slice(1).join("/"));
+      else panel.hide();
+    }
+  }
   const savedVersions = new Map();
   const compare = (selected) => window.RunCompare.open({ runs: recentRuns(), selected, workflows });
   const { button: control } = window.StudioUI;
@@ -96,6 +110,7 @@
   }
   function published(entry) {
     const prior = workflows.find((w) => w.blueprint_id === entry.blueprint_id);
+    panels.home?.saved(entry);
     if (prior) {
       savedVersions.set(prior.id, prior);
       if (prior.version > entry.version) return;
@@ -108,7 +123,7 @@
     renderDirectory();
     renderWorkflow();
   }
-  function connectTools(profiles, profileError) {
+  function connectTools(profiles, profileError, regression) {
     builder?.destroy();
     testing?.destroy();
     insights?.destroy();
@@ -135,7 +150,41 @@
         executeRun(prompt);
       },
     });
+    destroyPanels();
+    const host = {
+      api: workspaceRequest,
+      library,
+      canOperate,
+      selectView,
+      published,
+      refreshRuns: () => restoreRuns(),
+      inspect: async (id) =>
+        openRun(fromServer(await workspaceRequest("runs/" + encodeURIComponent(id)))),
+    };
+    panels = {
+      batches: window.StudioBatches.create(host),
+      deployments: window.StudioDeployments.create(host),
+      home: window.FleetOverview.create({
+        ...host,
+        starters: window.StudioBuilder.templates,
+        regression,
+        create() {
+          selectView("builder");
+          builder.blank();
+        },
+        open(flow, action, stage) {
+          if (action === "run" && (active || submitting)) {
+            notice("Wait for your active workflow to finish.");
+            return;
+          }
+          selectView("builder");
+          builder.preview(flow, action, stage);
+        },
+      }),
+    };
+    showPanel(location.hash.slice(1));
     testing = window.WorkflowTests.create({
+      deploy: (report) => selectView("deployments/promote/" + report.id),
       library,
       canOperate,
       api: workspaceRequest,
@@ -330,9 +379,11 @@
 
   function selectView(name, syncUrl = true) {
     const route = name.split("/")[0];
-    view = Object.hasOwn(views, route) ? route : "builder";
+    view = Object.hasOwn(views, route) ? route : "home";
     const isDesk = ["review", "inbox", "evaluation", "operations"].includes(view);
-    const standalone = ["builder", "insights", "tests"].includes(view);
+    const standalone = ["builder", "insights", "tests", "home", "batches", "deployments"].includes(
+      view,
+    );
     $("#page-intro").hidden = standalone;
     $("#workflow-actions").hidden = isDesk || standalone;
     compareButton.hidden = view !== "history";
@@ -352,9 +403,10 @@
     setText("[data-current-view]", view === "workflows" ? "Workflows" : views[view][0]);
     setText("[data-page-title]", views[view][0]);
     setText("[data-page-description]", views[view][1]);
-    document.title = `${views[view][0]} · AetherAgents Studio`;
+    document.title = `${views[view][0]} · Runefleet Studio`;
     if (syncUrl && location.hash !== "#" + name) history.pushState(null, "", "#" + name);
     if (ready) {
+      showPanel(name);
       window.ReviewDesk.show(view, name);
       if (view === "insights") insights?.show();
       else insights?.hide();
@@ -667,7 +719,7 @@
     const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
     const link = make("a");
     link.href = url;
-    link.download = "aetheragents-run-" + run.id + ".json";
+    link.download = "runefleet-run-" + run.id + ".json";
     link.click();
     // Give browsers time to start reading the object URL before releasing it.
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -1001,6 +1053,7 @@
     ready = false;
     detachRun();
     compareButton.disabled = true;
+    destroyPanels();
     window.RunCompare.lock();
     window.RunReplay.lock();
     testing?.destroy();
@@ -1200,7 +1253,11 @@
       if (!ready) return;
       setText(
         "[data-workspace-name]",
-        identity.workspace === "local" ? "Local workspace" : identity.workspace,
+        data.temporary_demo
+          ? "Temporary demo"
+          : identity.workspace === "local"
+            ? "Local workspace"
+            : identity.workspace,
       );
       window.ReviewDesk.connect({
         identity,
@@ -1220,10 +1277,13 @@
         if (!ready) return;
         profileError = error.message;
       }
-      connectTools(profiles, profileError);
+      connectTools(profiles, profileError, data.regression);
       window.WorkspaceSearch.connect({ entries: searchEntries, selectView });
       window.ReviewDesk.show(view, location.hash.slice(1));
-      setText("[data-runtime-status]", shared ? identity.role : "Local runtime");
+      setText(
+        "[data-runtime-status]",
+        data.temporary_demo ? "Temporary demo" : shared ? identity.role : "Local runtime",
+      );
       notice("");
       $("#auth-dialog").close();
     } catch (error) {
@@ -1235,7 +1295,7 @@
         error.name === "AbortError"
           ? "Connection cancelled."
           : error instanceof TypeError || error instanceof SyntaxError
-            ? "Cannot connect to the Studio runtime. Start it with python -m aetheragents.studio, then reconnect."
+            ? "Cannot connect to the Studio runtime. Start it with runefleet studio, then reconnect."
             : error.message;
       setText("#auth-message", message);
       notice(message, loadWorkflows);

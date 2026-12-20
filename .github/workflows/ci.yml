@@ -47,9 +47,10 @@ jobs:
         run: |
           python examples/durable_workflow.py
           python examples/async_evaluation.py
-          python -m aetheragents.release_eval --gate
-          aetheragents workflow --workflow-file examples/workflow_cli.py --dry-run
-          aetheragents workflow "Plan a release" --workflow-file examples/workflow_cli.py --json
+          runefleet release-eval --gate
+          runefleet demo --check
+          runefleet workflow --workflow-file examples/workflow_cli.py --dry-run
+          runefleet workflow "Plan a release" --workflow-file examples/workflow_cli.py --json
 
   package:
     name: Build wheel and test core and Studio
@@ -67,29 +68,24 @@ jobs:
           python -m twine check dist/*
       - name: Verify a core-only install outside the source tree
         run: |
-          python -m venv /tmp/aether-core
-          /tmp/aether-core/bin/pip install dist/*.whl
+          python -m venv /tmp/runefleet-core
+          /tmp/runefleet-core/bin/pip install dist/*.whl
           cd /tmp
-          /tmp/aether-core/bin/python -c 'from aetheragents import Agent, MockProvider, WorkflowGraph; graph = WorkflowGraph([Agent("a", MockProvider(["ok"]))], [{"id": "a", "agent": "a"}]); assert graph.run("go").outputs == {"a": "ok"}'
+          /tmp/runefleet-core/bin/python -c 'from runefleet import Agent, MockProvider, WorkflowGraph; import aetheragents; assert Agent is aetheragents.Agent; graph = WorkflowGraph([Agent("a", MockProvider(["ok"]))], [{"id": "a", "agent": "a"}]); assert graph.run("go").outputs == {"a": "ok"}'
 
       - name: Install Studio from the built wheel and prepare Chromium
         run: |
           wheels=(dist/*.whl)
-          /tmp/aether-core/bin/pip install "${wheels[0]}[server]" playwright
-          /tmp/aether-core/bin/python -m playwright install --with-deps chromium
+          /tmp/runefleet-core/bin/pip install "${wheels[0]}[server]" playwright
+          /tmp/runefleet-core/bin/python -m playwright install --with-deps chromium
       - name: Run Studio in a desktop and mobile browser
         working-directory: ${{ runner.temp }}
         run: |
-          /tmp/aether-core/bin/python -m aetheragents.studio --port 8765 --database "$RUNNER_TEMP/studio.sqlite3" --agent-file "$GITHUB_WORKSPACE/examples/studio_agents.py" &
+          /tmp/runefleet-core/bin/runefleet studio --port 8765 --database "$RUNNER_TEMP/studio.sqlite3" --agent-file "$GITHUB_WORKSPACE/examples/studio_agents.py" &
           studio_pid=$!
           trap 'kill "$studio_pid"' EXIT
           curl --silent --show-error --fail --retry-connrefused --retry 12 --retry-delay 1 \
             http://127.0.0.1:8765/studio/ --output /dev/null
-          /tmp/aether-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_insights.py" http://127.0.0.1:8765/studio/
-          /tmp/aether-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_release.py" http://127.0.0.1:8765/studio/
-          /tmp/aether-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_studio.py" http://127.0.0.1:8765/studio/
-          /tmp/aether-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_compare.py" http://127.0.0.1:8765/studio/
-          /tmp/aether-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_replay.py" http://127.0.0.1:8765/studio/
-          /tmp/aether-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_builder.py" http://127.0.0.1:8765/studio/
-          /tmp/aether-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_lab.py" http://127.0.0.1:8765/studio/
-          /tmp/aether-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_profiles.py" http://127.0.0.1:8765/studio/
+          for suite in overview insights release studio compare replay builder lab profiles batches deployments; do
+            /tmp/runefleet-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_$suite.py" http://127.0.0.1:8765/studio/
+          done

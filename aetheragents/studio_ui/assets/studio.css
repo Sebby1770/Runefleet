@@ -135,41 +135,6 @@ button {
   display: block;
   line-height: 1.1;
 }
-.brand strong span {
-  font-weight: 520;
-}
-.brand small {
-  display: block;
-  margin-top: 5px;
-  font: 600 0.62rem/1 var(--mono);
-  letter-spacing: 0.22em;
-  color: #756d87;
-}
-.brand-sigil {
-  position: relative;
-  width: 35px;
-  height: 39px;
-  display: block;
-  flex-shrink: 0;
-}
-.brand-sigil i {
-  position: absolute;
-  left: 50%;
-  top: 48%;
-  width: 13px;
-  height: 37px;
-  border-radius: 50%;
-  border: 2.5px solid #7055cc;
-  transform: translate(-50%, -50%) rotate(35deg);
-}
-.brand-sigil i:nth-child(2) {
-  transform: translate(-50%, -50%) rotate(95deg);
-  border-color: #6a4bc3;
-}
-.brand-sigil i:nth-child(3) {
-  transform: translate(-50%, -50%) rotate(155deg);
-  border-color: #8e70df;
-}
 .sidebar-nav {
   padding: 20px 14px;
   flex: 1;

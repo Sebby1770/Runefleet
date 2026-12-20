@@ -88,7 +88,7 @@ class ChromaVectorStore:
             import chromadb
         except ImportError as exc:  # pragma: no cover - depends on env
             raise ImportError(
-                "chromadb is not installed. Install it with: pip install 'aetheragents[chroma]'"
+                "chromadb is not installed. In the Runefleet checkout, run python -m pip install '.[chroma]'"
             ) from exc
         self._client = chromadb.PersistentClient(path=path)
         self._collection = self._client.get_or_create_collection(collection)

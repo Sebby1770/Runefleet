@@ -81,62 +81,73 @@ class RunStore:
     def create(
         self, actor: Identity, entry: dict[str, Any], prompt: str, request_key: str
     ) -> dict[str, Any]:
+        with self.connect(write=True) as conn:
+            return self.create_in(conn, actor, entry, prompt, request_key)
+
+    def create_in(
+        self,
+        conn: sqlite3.Connection,
+        actor: Identity,
+        entry: dict[str, Any],
+        prompt: str,
+        request_key: str,
+    ) -> dict[str, Any]:
+        """Queue a run in the caller's write transaction alongside its dispatch record."""
         workspace = actor.workspace
         workflow_id = entry["id"]
         if not self.settings.workflow_allowed(workspace, workflow_id):
             raise KeyError(workflow_id)
         request_key = digest(request_key)
         signature = digest([actor.user, workflow_id, prompt])
-        with self.connect(write=True) as conn:
-            row = conn.execute(
-                "SELECT * FROM workflow_runs WHERE workspace=? AND request_key=?",
-                (workspace, request_key),
-            ).fetchone()
-            if row:
-                if row["digest"] != signature:
-                    raise RunConflict("The request key is already bound to different inputs.")
-                return _public(row)
-            if not self.settings.can_run(workspace):
-                raise PermissionError("New runs are paused.")
-            count = conn.execute(
-                "SELECT count(*) FROM workflow_runs WHERE workspace=? AND status='queued'",
-                (workspace,),
-            ).fetchone()[0]
-            if count >= self.settings.max_active * 8:
-                raise OverflowError("The workspace run queue is full.")
-            now = time.time()
-            run_id = uuid4().hex
-            state = {
-                "id": run_id,
-                "workflow_id": workflow_id,
-                "name": entry["name"],
-                "prompt": self.settings.redact(prompt),
-                "actor": actor.user,
-                "started": int(now * 1000),
-                "duration": 0.0,
-                "status": "queued",
-                "attempt": 0,
-                "seq": 0,
-                "error": None,
-                "nodes": {n["id"]: {"status": "pending"} for n in entry["nodes"]},
-            }
-            conn.execute(
-                """INSERT INTO workflow_runs
-                   (id, workspace, workflow_id, request_key, digest, catalog_revision, created, status, snapshot)
-                   VALUES (?,?,?,?,?,?,?,'queued',?)""",
-                (
-                    run_id,
-                    workspace,
-                    workflow_id,
-                    request_key,
-                    signature,
-                    digest(entry),
-                    now,
-                    json.dumps(state),
-                ),
-            )
-            self.settings.audit(conn, actor, "run.created", run_id)
-            return state
+        row = conn.execute(
+            "SELECT * FROM workflow_runs WHERE workspace=? AND request_key=?",
+            (workspace, request_key),
+        ).fetchone()
+        if row:
+            if row["digest"] != signature:
+                raise RunConflict("The request key is already bound to different inputs.")
+            return _public(row)
+        if not self.settings.can_run(workspace):
+            raise PermissionError("New runs are paused.")
+        count = conn.execute(
+            "SELECT count(*) FROM workflow_runs WHERE workspace=? AND status='queued'",
+            (workspace,),
+        ).fetchone()[0]
+        if count >= self.settings.max_active * 8:
+            raise OverflowError("The workspace run queue is full.")
+        now = time.time()
+        run_id = uuid4().hex
+        state = {
+            "id": run_id,
+            "workflow_id": workflow_id,
+            "name": entry["name"],
+            "prompt": self.settings.redact(prompt),
+            "actor": actor.user,
+            "started": int(now * 1000),
+            "duration": 0.0,
+            "status": "queued",
+            "attempt": 0,
+            "seq": 0,
+            "error": None,
+            "nodes": {n["id"]: {"status": "pending"} for n in entry["nodes"]},
+        }
+        conn.execute(
+            """INSERT INTO workflow_runs
+               (id, workspace, workflow_id, request_key, digest, catalog_revision, created, status, snapshot)
+               VALUES (?,?,?,?,?,?,?,'queued',?)""",
+            (
+                run_id,
+                workspace,
+                workflow_id,
+                request_key,
+                signature,
+                digest(entry),
+                now,
+                json.dumps(state),
+            ),
+        )
+        self.settings.audit(conn, actor, "run.created", run_id)
+        return state
 
     def recent(self, workspace: str, limit: int) -> list[dict[str, Any]]:
         with self.connect() as conn:
@@ -218,12 +229,16 @@ class RunStore:
 
     def cancel(self, actor: Identity, run_id: str) -> dict[str, Any]:
         with self.connect(write=True) as conn:
-            state = _public(self._find(conn, actor.workspace, run_id))
-            if state["status"] not in TERMINAL:
-                self.settings.audit(conn, actor, "run.cancelled", run_id)
-                state["cancelled_by"] = actor.user
-                self._stop(conn, state, "cancelled", "Run cancelled by the operator.")
-            return state
+            return self.cancel_in(conn, actor, run_id)
+
+    def cancel_in(self, conn: sqlite3.Connection, actor: Identity, run_id: str) -> dict[str, Any]:
+        """Cancel one run in the caller's write transaction."""
+        state = _public(self._find(conn, actor.workspace, run_id))
+        if state["status"] not in TERMINAL:
+            self.settings.audit(conn, actor, "run.cancelled", run_id)
+            state["cancelled_by"] = actor.user
+            self._stop(conn, state, "cancelled", "Run cancelled by the operator.")
+        return state
 
     def ready(self) -> bool:
         with self.connect() as conn:

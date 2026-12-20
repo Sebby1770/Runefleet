@@ -53,7 +53,7 @@ class OIDCResolver:
             from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
         except ImportError as exc:
             raise ImportError(
-                "Install 'aetheragents[server,sso]' for signed Studio tokens."
+                "For signed Studio tokens, run python -m pip install '.[sso]' in the Runefleet checkout."
             ) from exc
 
         _https(issuer)

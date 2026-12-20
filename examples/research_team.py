@@ -8,7 +8,7 @@ all offline with MockProvider::
 
 import asyncio
 
-from aetheragents import (
+from runefleet import (
     Agent,
     MockProvider,
     Orchestrator,
@@ -21,14 +21,14 @@ def build_team() -> Orchestrator:
     researcher = Agent(
         "researcher",
         MockProvider(
-            handler=lambda msgs: "Findings: AetherAgents is tiny, typed and provider-agnostic."
+            handler=lambda msgs: "Findings: Runefleet is tiny, typed and provider-agnostic."
         ),
         instructions="Gather concise facts about the topic.",
     )
     writer = Agent(
         "writer",
         MockProvider(
-            handler=lambda msgs: "# AetherAgents\nA tiny, typed, provider-agnostic agent framework."
+            handler=lambda msgs: "# Runefleet\nA tiny, typed, provider-agnostic agent framework."
         ),
         instructions="Turn findings into a short article.",
     )
@@ -44,7 +44,7 @@ async def main() -> None:
     team = build_team()
 
     print("== Sequential pipeline (researcher -> writer) ==")
-    results = await team.sequential("Write about AetherAgents", order=["researcher", "writer"])
+    results = await team.sequential("Write about Runefleet", order=["researcher", "writer"])
     print(results[-1].output, "\n")
 
     print("== Parallel fan-out ==")

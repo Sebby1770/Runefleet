@@ -11,7 +11,7 @@ def check(page: Page, url: str) -> None:
     page.set_default_timeout(9000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(url)
+    page.goto(url + "#builder")
 
     def click(label: str) -> None:
         page.get_by_role("button", name=label, exact=True).click()

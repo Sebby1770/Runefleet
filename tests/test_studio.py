@@ -29,7 +29,7 @@ def test_catalog_and_assets_work_under_a_path_prefix():
         page = client.get("/tools/")
         assert page.url.path == "/tools/studio/"
         assert page.status_code == 200
-        assert "AetherAgents Studio" in page.text
+        assert "Runefleet Studio" in page.text
         assert client.get(page.url.join("assets/studio.js")).status_code == 200
 
         workflows = client.get(page.url.join("api/workflows")).json()["workflows"]

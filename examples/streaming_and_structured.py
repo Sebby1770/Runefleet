@@ -9,7 +9,7 @@ import asyncio
 
 from pydantic import BaseModel
 
-from aetheragents import Agent, MockProvider, Session, builtin_tools
+from runefleet import Agent, MockProvider, Session, builtin_tools
 
 
 class CityFacts(BaseModel):

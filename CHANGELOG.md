@@ -7,7 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **AetherAgents is now Runefleet.** Use the `runefleet` package and CLI.
+  Existing `aetheragents` imports, commands and workspace files continue to work.
+  See the [migration guide](docs/migration.md).
+- Studio opens to **Command center**. Select an agent in the workflow map to
+  edit it or open a recent run for replay. Builder remains at `#builder`.
+
 ### Added
+
+- **Deployments** maintain a stable endpoint for a tested workflow.
+  Operators can promote a passing version, pause requests or roll back.
+  Retrying a request key preserves its original run across version changes.
+- **Batches** process pasted lines, CSV or JSON against a pinned workflow.
+  Follow progress after reconnecting, cancel work and export ordered results.
+- **FleetClient** provides typed Python access to deployments, batches and runs.
+- **runefleet demo** creates a temporary local workspace, executes three
+  versions and shows why the middle version failed its regression suite.
 
 - **Studio Test lab** saves versioned input cases and checks agent outputs
   against recorded runs. Compare with a baseline, inspect regressions, copy
@@ -19,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Server agents** let operators use registered Python agents in Builder.
   Workflows pin profile revisions. The host manages provider configuration
   and accounts for usage in mixed workflows.
-- **Workflow builder** opens by default in Studio. Compose local text operations
+- **Workflow builder** supports versioned workflows. Compose local text operations
   on an editable graph, save immutable versions, restore drafts, run a pinned
   version and copy or download stage output. Release review remains at `#review`.
 - **Portable workflows** support JSON import, Python export and trusted agent
@@ -36,7 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without external connectors or model calls.
 - **Review collaboration** adds version-specific discussions, offline HTML
   briefs and keyboard search for releases, pages, agents and workflow runs.
-- **AetherAgents Studio** includes a release review desk, evidence and policy
+- **Runefleet Studio** includes a release review desk, evidence and policy
   inspection, version comparison, a reviewer inbox and workspace operations.
   Four synthetic cases and three workflow templates run offline.
 - **Durable runs** persist checkpoints and ordered events with SQLite. Workers
@@ -411,12 +428,12 @@ testable multi-agent framework.
 - The package is now importable without `litellm`, `chromadb` or
   `pydantic-settings` installed (previously `import aetheragents` could fail).
 
-[Unreleased]: https://github.com/Sebby1770/AetherAgents/compare/v0.9.0...HEAD
-[0.9.0]: https://github.com/Sebby1770/AetherAgents/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/Sebby1770/AetherAgents/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/Sebby1770/AetherAgents/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/Sebby1770/AetherAgents/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/Sebby1770/AetherAgents/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/Sebby1770/AetherAgents/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/Sebby1770/AetherAgents/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/Sebby1770/AetherAgents/releases/tag/v0.2.0
+[Unreleased]: https://github.com/Sebby1770/Runefleet/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Sebby1770/Runefleet/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/Sebby1770/Runefleet/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/Sebby1770/Runefleet/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/Sebby1770/Runefleet/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/Sebby1770/Runefleet/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/Sebby1770/Runefleet/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/Sebby1770/Runefleet/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/Sebby1770/Runefleet/releases/tag/v0.2.0

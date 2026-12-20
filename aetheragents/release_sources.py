@@ -51,7 +51,7 @@ class _NoRedirects(HTTPRedirectHandler):
 
 
 def _read_json(url: str, token: str | None) -> dict[str, Any]:
-    headers = {"Accept": "application/json", "User-Agent": "AetherAgents/Studio"}
+    headers = {"Accept": "application/json", "User-Agent": "Runefleet/Studio"}
     if token:
         headers["Authorization"] = "Bearer " + token
     req = Request(url, headers=headers, method="GET")

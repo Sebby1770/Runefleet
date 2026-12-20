@@ -1,0 +1,133 @@
+# Call Studio from Python
+
+`FleetClient` ships with the core Runefleet SDK. Its synchronous HTTP
+transport uses Python's standard library. Only the machine serving Studio
+needs the server extra.
+
+## Send one request
+
+For a temporary workspace with a ready-to-use endpoint, run
+`runefleet demo --port 8000` on a free local port. To keep your work
+instead, run `runefleet studio` and [deploy a tested workflow](deployments.md)
+as `weekly-digest`. In another terminal with Runefleet installed, run this code.
+
+```python
+from runefleet.client import FleetClient
+
+fleet = FleetClient("http://127.0.0.1:8000", timeout=10)
+run = fleet.submit(
+    "weekly-digest",
+    "Maya will publish the demo. Kai will collect feedback.",
+    request_key="demo-weekly-001",
+)
+print(run.id, run.deployment_revision)
+result = fleet.wait_run(run.id, timeout=60)
+if result.status == "completed":
+    print(result.outputs)
+else:
+    print(result.status, result.error)
+```
+
+The submission includes the endpoint revision and the assigned workflow
+ID. If a specific revision is required, pass `expected_revision=1` to
+`submit`. A concurrent endpoint change before admission returns HTTP 409.
+After admission, the run stays on its assigned workflow version.
+
+`fleet.run(run.id)` fetches one snapshot and `fleet.cancel_run(run.id)`
+requests cancellation. `result.outputs` maps every completed node with text
+output to its text. Inspect `result.nodes` for individual status, errors,
+tokens and cost estimates. A missing cost means the provider did not
+report a usable estimate.
+
+## Process several inputs
+
+Use the published Builder workflow ID to select the exact version for a
+[batch](batches.md). The following example uses the same workflow as the
+request above, even if someone has changed the endpoint since then.
+
+```python
+batch = fleet.submit_batch(
+    run.workflow_id,
+    ["Review the design.", "Assign the rollout owner."],
+    name="Design review",
+    request_key="demo-design-001",
+)
+results = fleet.wait_batch(batch.id, timeout=90)
+for row in results.rows:
+    print(row.status, row.outputs)
+```
+
+Rows stay in input order. Each row contains outputs from the workflow's
+final nodes. Fetch `fleet.run(row.run_id)` for intermediate steps when
+`row.run_id` is available. Expired rows retain their position and status.
+
+`fleet.batches()` returns the workspace's row limit and recent summaries.
+Use `fleet.batch(batch.id)` to check progress or
+`fleet.cancel_batch(batch.id)` to stop outstanding work.
+
+## Review and change an endpoint
+
+`fleet.deployments()` returns the current endpoints and eligible reports.
+`fleet.deployment("weekly-digest")` returns the current revision, its
+history and recent runs. To create another endpoint, use an eligible
+report ID you have reviewed.
+
+```python
+import os
+
+revision = fleet.change(
+    "weekly-preview",
+    "promote",
+    report_id=os.environ["APPROVED_REPORT_ID"],
+    base_revision=0,
+    request_key="preview-deploy-001",
+)
+print(revision.name, revision.revision, revision.workflow_version)
+```
+
+For changes to existing endpoints, supply the last revision you reviewed
+as `base_revision`. Pass a new key for each change. Use `"pause"` or
+`"resume"` without a report ID. To roll back, pass `"rollback"` and
+`target_revision` set to an earlier promotion. On HTTP 409, reload and
+review the current state before changing it.
+
+## Connect to a protected workspace
+
+Give the client the server's origin and any mount prefix. The client adds
+`/studio/api`. This example reads the URL and bearer token from your
+application's environment.
+
+```python
+import os
+from runefleet.client import FleetClient
+
+fleet = FleetClient(
+    os.environ["RUNEFLEET_URL"],
+    token=os.environ["RUNEFLEET_TOKEN"],
+    timeout=10,
+)
+```
+
+Use HTTPS for remote connections. HTTP is limited to loopback addresses,
+with `localhost` mapped to `127.0.0.1`. The client connects directly,
+ignores proxy environment variables and rejects redirects. It accepts
+responses up to 16 MiB. Keep tokens and sensitive workflow outputs out of
+logs.
+
+## Handle retries
+
+- Store a distinct request key for each logical submission or change. Use
+  1–160 characters without whitespace. If a response is lost, repeat
+  **the same operation and inputs with the same key**. The server can
+  return the recorded operation. Repeating the example keys in this guide
+  intentionally retrieves earlier work. The client never resubmits automatically.
+- The constructor timeout bounds blocking socket operations. The wait
+  methods set a polling deadline in seconds and return terminal states,
+  including failures and cancellations. A `TimeoutError` ends the wait.
+  Use the saved ID to reconnect. Execution can continue on the server.
+- Catch `runefleet.client.FleetError` for HTTP and transport errors.
+  Its `status` is the HTTP code when available and `None` for connection
+  or response-format errors. Validation failures in local method arguments
+  raise `ValueError`.
+- Agent tools that perform side effects still need their own retry
+  protections. See [worker recovery](durable-runs.md#recovery-and-side-effects).

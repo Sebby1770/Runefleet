@@ -1236,6 +1236,14 @@
                 ? el(
                     "div",
                     "tl-tools",
+                    writable && !report.failed && !modified
+                      ? button(
+                          "Deploy workflow",
+                          () => host.deploy(report),
+                          "small-button",
+                          "deploy",
+                        )
+                      : null,
                     button(
                       "Copy report link",
                       async (e) => {

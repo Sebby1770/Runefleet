@@ -1,6 +1,6 @@
 # Workflow insights
 
-Open **Insights** in [Studio](../README.md#try-aetheragents-studio). Select seven or
+Open **Insights** in [Studio](../README.md#try-runefleet-studio). Select seven or
 thirty days to see which workflows ran, how often they finished successfully,
 and which stages consumed time or tokens. An empty workspace has no measured
 completion rate or latency. Run an offline example from **Workflows** to get

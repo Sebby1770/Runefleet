@@ -15,8 +15,8 @@ from pathlib import Path
 import httpx
 import uvicorn
 
-from aetheragents.server import create_app
-from aetheragents.workspace import Identity, StudioSettings
+from runefleet.server import create_app
+from runefleet.workspace import Identity, StudioSettings
 
 RUNS = 5
 VIEWERS = 20

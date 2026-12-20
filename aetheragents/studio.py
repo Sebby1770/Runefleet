@@ -1,4 +1,4 @@
-"""Run the local workflow console with ``python -m aetheragents.studio``."""
+"""Run the local workflow console with ``runefleet studio``."""
 
 from __future__ import annotations
 
@@ -307,6 +307,10 @@ def _mount_studio(
             "identity": person.model_dump(),
             "shared": settings.shared,
             "durable": True,
+            **(
+                {"temporary_demo": True, "regression": getattr(app.state, "demo_regression", None)}
+                if getattr(app.state, "temporary_demo", False) else {}
+            ),
         }
 
     @app.post(
@@ -412,9 +416,15 @@ def create_studio_app(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Serve AetherAgents Studio with offline demos and a local workflow."
-    )
+    parser = argparse.ArgumentParser()
+    configure_parser(parser)
+    return _run_cli(parser, parser.parse_args(argv))
+
+
+def configure_parser(parser: argparse.ArgumentParser) -> None:
+    """Share the arguments between the module entry point and the main CLI."""
+    parser.description = "Serve Runefleet Studio with offline demos and a local workflow."
+    parser.set_defaults(func=lambda args: _run_cli(parser, args))
     parser.add_argument(
         "--host", default="127.0.0.1", help="Interface to bind (default: 127.0.0.1)"
     )
@@ -453,7 +463,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--retention-days", type=int, default=30)
     parser.add_argument("--max-tokens", type=int)
     parser.add_argument("--max-cost-usd", type=float)
-    args = parser.parse_args(argv)
+
+
+def _run_cli(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
     if args.factory and not args.workflow_file:
@@ -466,7 +478,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ImportError:
         parser.exit(
             2,
-            "Studio requires the server extra. Install with pip install 'aetheragents[server]'.\n",
+            "Studio requires the server extra. In the Runefleet checkout, run python -m pip install '.[server]'.\n",
         )
     try:
         from .workspace import StudioSettings
@@ -507,7 +519,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except Exception as exc:
         parser.exit(2, f"Studio could not start: {exc}\n")
     host = f"[{args.host}]" if ":" in args.host else args.host
-    print(f"AetherAgents Studio: http://{host}:{args.port}/studio/", flush=True)
+    print(f"Runefleet Studio: http://{host}:{args.port}/studio/", flush=True)
     uvicorn.run(app, host=args.host, port=args.port)
     return 0
 

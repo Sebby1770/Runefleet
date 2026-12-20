@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#262035"/><g fill="none" stroke="#cfb9ff" stroke-width="2.5"><ellipse cx="24" cy="24" rx="6" ry="18" transform="rotate(35 24 24)"/><ellipse cx="24" cy="24" rx="6" ry="18" transform="rotate(95 24 24)"/><ellipse cx="24" cy="24" rx="6" ry="18" transform="rotate(155 24 24)"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="ice" x2="0.85" y2="1">
+      <stop stop-color="#befcf5"/>
+      <stop offset="1" stop-color="#5de5df"/>
+    </linearGradient>
+    <linearGradient id="iris" x2="0.3" y2="1">
+      <stop stop-color="#bbaaff"/>
+      <stop offset="1" stop-color="#7854ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="13" fill="#211e3f"/>
+  <path fill="url(#iris)" d="M8 14 20 7h15l5 8-7 10-7 2 10 13H25l-9-13 4-7h8l4-6z"/>
+  <path fill="url(#ice)" d="M8 19h9L9 39H1z" transform="translate(4)"/>
+</svg>

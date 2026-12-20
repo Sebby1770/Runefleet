@@ -13,7 +13,7 @@ import asyncio
 import inspect
 import json
 import typing
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from types import GenericAlias
 from typing import Any, Literal
@@ -184,7 +184,7 @@ def tool(
 class ToolRegistry:
     """A collection of tools an agent can call."""
 
-    def __init__(self, tools: list[Tool | Callable[..., Any]] | None = None) -> None:
+    def __init__(self, tools: Sequence[Tool | Callable[..., Any]] | None = None) -> None:
         self._tools: dict[str, Tool] = {}
         for t in tools or []:
             self.register(t)
