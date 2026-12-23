@@ -123,6 +123,64 @@ class Run(_Snapshot):
         }
 
 
+ScheduleAction = Literal["pause", "resume", "stop", "rebind"]
+
+
+class SchedulePreview(_Snapshot):
+    preview: list[float]
+    server_time: float
+    requires_agents: bool
+    workflow_name: str
+    workflow_version: int
+
+
+class ScheduleRun(_Snapshot):
+    number: int
+    revision: int
+    scheduled_at: float
+    dispatched_at: float
+    skipped: int
+    run_id: str | None
+    status: Status | Literal["expired"]
+
+
+class ScheduleSummary(_Snapshot):
+    id: str
+    name: str
+    author: str
+    owner: str
+    created: float
+    endpoint: str
+    revision: int
+    version: int
+    workflow_id: str
+    workflow_name: str
+    workflow_version: int
+    requires_agents: bool
+    start_at: float
+    interval_seconds: int
+    max_runs: int
+    dispatched: int
+    skipped: int
+    next_at: float | None
+    status: Literal["scheduled", "paused", "blocked", "stopped", "completed"]
+    reason: str | None
+    requires_rebind: bool
+
+
+class Schedule(ScheduleSummary):
+    enabled: bool
+    prompt: str = Field(repr=False)
+    occurrences: list[ScheduleRun]
+    preview: list[float]
+
+
+class ScheduleIndex(_Snapshot):
+    schedules: list[ScheduleSummary]
+    server_time: float
+    enabled: bool
+
+
 class BatchRow(_Snapshot):
     status: Status | Literal["expired"]
     run_id: str | None = None
@@ -165,6 +223,137 @@ class BatchIndex(_Snapshot):
     batches: list[BatchSummary]
 
 
+class HealthPolicy(_Snapshot):
+    version: int
+    author: str | None
+    created: float | None
+    required_text: str = Field(repr=False)
+    forbidden_text: str = Field(repr=False)
+    require_output: bool
+    max_latency_ms: int | None
+    max_cost_usd: float | None
+
+
+HealthVerdict = Literal["pass", "breach", "active", "cancelled"]
+
+
+class HealthRun(_Snapshot):
+    id: str
+    revision: int
+    workflow_version: int
+    workflow_id: str
+    started: float
+    finished: float | None
+    status: Status
+    duration_ms: float
+    cost_usd: float | None
+    verdict: HealthVerdict
+    reasons: list[str]
+    triage: Literal["acknowledged", "resolved"] | None
+    schedule_id: str | None
+    schedule_number: int | None
+
+
+class HealthIncident(_Snapshot):
+    token: str
+    status: Literal["open", "acknowledged"]
+    count: int
+    opened: float
+    updated: float
+    latest_run_id: str
+    reasons: list[str]
+    acknowledged_by: str | None
+
+
+class HealthAction(_Snapshot):
+    action: Literal["acknowledge", "resolve"]
+    author: str
+    created: float
+    note: str = Field(repr=False)
+    policy_version: int
+    count: int
+    latest_run_id: str
+
+
+class HealthRevision(_Snapshot):
+    revision: int
+    workflow_version: int
+    total: int
+    passed: int
+    breached: int
+    active: int
+    cancelled: int
+    pass_pct: float | None
+    p95_ms: float | None
+
+
+class HealthSummary(HealthRevision):
+    name: str
+    workflow_name: str
+    workflow_id: str
+    paused: bool
+    health: Literal["healthy", "degraded", "idle"]
+    policy: HealthPolicy
+    incident: HealthIncident | None
+    partial: bool
+    last_run: HealthRun | None
+    recent_verdicts: list[HealthVerdict]
+
+
+class HealthIndex(_Snapshot):
+    as_of: float
+    partial: bool
+    endpoints: list[HealthSummary]
+
+
+class EndpointHealth(HealthSummary):
+    as_of: float
+    runs: list[HealthRun]
+    revisions: list[HealthRevision]
+    history: list[HealthAction]
+    policies: list[HealthPolicy]
+
+
+class EndpointStatus(_Snapshot):
+    name: str
+    revision: int
+    paused: bool
+    health: Literal["healthy", "degraded", "idle"]
+    total: int
+    passed: int
+    breached: int
+    p95_ms: float | None
+    partial: bool
+    incident: Literal["open", "acknowledged"] | None
+    unresolved: int
+
+
+class ScheduleStatus(_Snapshot):
+    name: str
+    endpoint: str
+    revision: int
+    status: Literal["scheduled", "blocked", "paused"]
+    next_at: float | None
+    dispatched: int
+    max_runs: int
+
+
+class StatusReport(_Snapshot):
+    """Public fields for the operator report. No task content or credentials."""
+
+    as_of: float
+    partial: bool
+    enabled: bool
+    unresolved: int
+    blocked: int
+    endpoints: list[EndpointStatus]
+    schedules: list[ScheduleStatus]
+
+    @property
+    def needs_attention(self) -> bool:
+        return self.partial or bool(self.unresolved or self.blocked)
+
+
 _Result = TypeVar("_Result", bound=_Snapshot)
 _Job = TypeVar("_Job", Run, Batch)
 
@@ -183,7 +372,11 @@ def _key(value: str) -> str:
 
 def _path(collection: str, key: str) -> str:
     # API identifiers are single, unescaped path segments.
-    pattern = r"[a-z][a-z0-9]*(-[a-z0-9]+)*" if collection == "deployments" else r"[a-f0-9]{32}"
+    pattern = (
+        r"[a-z][a-z0-9]*(-[a-z0-9]+)*"
+        if collection in ("deployments", "health")
+        else r"[a-f0-9]{32}"
+    )
     if len(key) > 48 or not re.fullmatch(pattern, key):
         raise ValueError(f"Invalid identifier for {collection}.")
     return f"/{collection}/{key}"
@@ -320,6 +513,87 @@ class FleetClient:
     def cancel_run(self, run_id: str) -> Run:
         return self._request(Run, _path("runs", run_id) + "/cancel", {})
 
+    def schedules(self) -> ScheduleIndex:
+        return self._request(ScheduleIndex, "/schedules")
+
+    def schedule(self, schedule_id: str) -> Schedule:
+        return self._request(Schedule, _path("schedules", schedule_id))
+
+    def preview_schedule(
+        self,
+        endpoint: str,
+        prompt: str,
+        *,
+        name: str,
+        expected_revision: int,
+        start_at: float | None = None,
+        interval_seconds: int = 0,
+        max_runs: int = 1,
+    ) -> SchedulePreview:
+        """Validate the plan and preview up to five UTC times without scheduling work."""
+        return self._request(
+            SchedulePreview,
+            "/schedules/preview",
+            {
+                "name": name,
+                "endpoint": endpoint,
+                "prompt": prompt,
+                "expected_revision": expected_revision,
+                "start_at": start_at,
+                "interval_seconds": interval_seconds,
+                "max_runs": max_runs,
+            },
+        )
+
+    def create_schedule(
+        self,
+        endpoint: str,
+        prompt: str,
+        *,
+        name: str,
+        expected_revision: int,
+        request_key: str,
+        start_at: float | None = None,
+        interval_seconds: int = 0,
+        max_runs: int = 1,
+    ) -> Schedule:
+        """Schedule a bounded set of requests. Omit start_at to begin immediately."""
+        return self._request(
+            Schedule,
+            "/schedules",
+            {
+                "name": name,
+                "endpoint": endpoint,
+                "prompt": prompt,
+                "expected_revision": expected_revision,
+                "start_at": start_at,
+                "interval_seconds": interval_seconds,
+                "max_runs": max_runs,
+                "request_key": _key(request_key),
+            },
+        )
+
+    def change_schedule(
+        self,
+        schedule_id: str,
+        action: ScheduleAction,
+        *,
+        base_version: int,
+        request_key: str,
+        expected_revision: int | None = None,
+    ) -> Schedule:
+        """A rebind explicitly authorizes the current endpoint revision under your identity."""
+        return self._request(
+            Schedule,
+            _path("schedules", schedule_id),
+            {
+                "action": action,
+                "base_version": base_version,
+                "request_key": _key(request_key),
+                "expected_revision": expected_revision,
+            },
+        )
+
     def batches(self) -> BatchIndex:
         return self._request(BatchIndex, "/batches")
 
@@ -345,6 +619,58 @@ class FleetClient:
 
     def cancel_batch(self, batch_id: str) -> Batch:
         return self._request(Batch, _path("batches", batch_id) + "/cancel", {})
+
+    def status(self) -> StatusReport:
+        """Fetch a single read-only snapshot of endpoint checks and pending schedules."""
+        return self._request(StatusReport, "/status")
+
+    def health(self) -> HealthIndex:
+        """Read deployment health in the current workspace."""
+        return self._request(HealthIndex, "/health")
+
+    def endpoint_health(self, name: str) -> EndpointHealth:
+        """Get recent requests, policy checks, incident and triage history."""
+        return self._request(EndpointHealth, _path("health", name))
+
+    def set_policy(
+        self,
+        name: str,
+        *,
+        base_version: int,
+        required_text: str = "",
+        forbidden_text: str = "",
+        require_output: bool = True,
+        max_latency_ms: int | None = None,
+        max_cost_usd: float | None = None,
+    ) -> HealthPolicy:
+        """Replace all checks for an endpoint and re-evaluate its recent requests."""
+        return self._request(
+            HealthPolicy,
+            _path("health", name) + "/policy",
+            {
+                "base_version": base_version,
+                "required_text": required_text,
+                "forbidden_text": forbidden_text,
+                "require_output": require_output,
+                "max_latency_ms": max_latency_ms,
+                "max_cost_usd": max_cost_usd,
+            },
+        )
+
+    def triage(
+        self,
+        name: str,
+        action: Literal["acknowledge", "resolve"],
+        *,
+        token: str,
+        note: str = "",
+    ) -> HealthAction:
+        """Act on the incident snapshot identified by its current token."""
+        return self._request(
+            HealthAction,
+            _path("health", name) + "/triage",
+            {"action": action, "token": token, "note": note},
+        )
 
     def _wait(self, model: type[_Job], path: str, timeout: float) -> _Job:
         deadline = time.monotonic() + _timeout(timeout)

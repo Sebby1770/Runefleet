@@ -145,6 +145,72 @@ def _seed(port: int) -> dict[str, str]:
             raise RuntimeError("Example endpoint did not complete.")
         links["Passing report"] = "tests/report/" + report["id"]
         links["Batch results"] = "batches/" + batch.id
+    # A workflow can finish successfully and still miss a required topic.
+    client.set_policy(_ENDPOINT, base_version=0, required_text="pilot")
+    meetings = [
+        "Arun will publish the pilot handbook by Friday.",
+        "Review the pilot budget. Luca will confirm the renewal date.",
+        "Send the pilot invite to partners. Maya will prepare the agenda.",
+        "Check pilot usage after the weekend. Review the rollout plan.",
+        "Nia will collect feedback from the support team.",
+        "Book a pilot readiness review with regional leads.",
+        "Update pilot documentation and confirm staffing.",
+        "Maya will present the pilot results next Wednesday.",
+        "Discuss the enterprise launch. Arun will share the adoption report.",
+        "Luca will brief the pilot team on the launch timeline.",
+    ]
+    requests = [
+        client.submit(_ENDPOINT, text, request_key=f"meeting-{i}", expected_revision=revision)
+        for i, text in enumerate(meetings)
+    ]
+    if any(client.wait_run(job.id).status != "completed" for job in requests):
+        raise RuntimeError("Example monitoring requests did not complete.")
+
+    daily = client.create_schedule(
+        _ENDPOINT,
+        "Maya will review the pilot metrics. Luca will post a recap.",
+        name="Daily pilot briefing",
+        expected_revision=revision,
+        request_key="briefing",
+        interval_seconds=86400,
+        max_runs=7,
+    )
+    deadline = time.monotonic() + 15
+    while not daily.occurrences:
+        if time.monotonic() > deadline:
+            raise RuntimeError("The scheduled briefing did not start.")
+        time.sleep(0.05)
+        daily = client.schedule(daily.id)
+    first = daily.occurrences[0].run_id
+    if not first or client.wait_run(first).status != "completed":
+        raise RuntimeError("The scheduled briefing did not complete.")
+    for key, title, delay, interval, count in [
+        ("launch", "Launch readiness review", 7200, 0, 1),
+        ("handoff", "Regional handoff", 21600, 43200, 8),
+        ("planning", "Weekly planning", 172800, 604800, 4),
+    ]:
+        plan = client.create_schedule(
+            _ENDPOINT,
+            f"{title} for the pilot. Check open tasks with the team.",
+            name=title,
+            expected_revision=revision,
+            request_key=key,
+            start_at=time.time() + delay,
+            interval_seconds=interval,
+            max_runs=count,
+        )
+        if key == "planning":
+            client.change_schedule(
+                plan.id, "pause", base_version=plan.version, request_key="pause-planning"
+            )
+    incident = client.endpoint_health(_ENDPOINT).incident
+    if not incident or incident.count != 2:
+        raise RuntimeError("Expected two completed digests missing the required topic.")
+    summary = client.status()
+    if summary.unresolved != 1 or summary.blocked or len(summary.schedules) != 4:
+        raise RuntimeError("The status report did not match the example workspace.")
+    links["Monitoring"] = "monitoring/" + _ENDPOINT
+    links["Schedules"] = "schedules"
     return links
 
 
@@ -180,6 +246,7 @@ def main(args: argparse.Namespace) -> int:
             app.state.demo_regression = links["Regression"]
             if args.check:
                 print("Demo passed. Three batches, one regression and two successful promotions.")
+                print("Scheduled briefing completed. Monitoring caught two missing topics.")
                 return 0
             base = f"http://127.0.0.1:{port}/studio/"
             print(f"Runefleet demo   {base}")

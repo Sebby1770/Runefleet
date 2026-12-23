@@ -17,6 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Schedules** dispatch a bounded set of requests to a reviewed endpoint
+  revision. Inspect the next seven days, pause future work and review changes
+  after a promotion or rollback. A restart coalesces missed intervals.
+- **Monitoring** checks recorded final outputs, latency and reported cost.
+  Compare requests, turn incidents into tests and record triage decisions.
+- **Workspace status** provides a printable Studio report, `FleetClient.status()`
+  and `runefleet status --json --check` for automation. Command center and
+  workspace search now link to schedules and unresolved incidents.
+- **Offline demo** runs a scheduled briefing and demonstrates two completed
+  requests that missed a required topic.
+
 - **Deployments** maintain a stable endpoint for a tested workflow.
   Operators can promote a passing version, pause requests or roll back.
   Retrying a request key preserves its original run across version changes.

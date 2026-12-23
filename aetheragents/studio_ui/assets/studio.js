@@ -12,6 +12,8 @@
     home: ["Command center", "Launch workflows and follow workspace activity."],
     batches: ["Batches", "Run one workflow across a dataset."],
     deployments: ["Deployments", "Serve a tested version at a stable endpoint."],
+    schedules: ["Schedules", "Plan and track recurring endpoint requests."],
+    monitoring: ["Monitoring", "Inspect deployment health and investigate incidents."],
     builder: ["Workflow builder", "Design, version and run an offline agent workflow."],
     tests: ["Test lab", "Run test cases and compare workflow versions."],
     insights: [
@@ -157,6 +159,26 @@
       canOperate,
       selectView,
       published,
+      async compareRuns(first, second) {
+        const page = location.hash;
+        const runs = await Promise.all(
+          [first, second].map(async (id) =>
+            fromServer(await workspaceRequest("runs/" + encodeURIComponent(id))),
+          ),
+        );
+        const versions = new Set(
+          runs.map((r) => /^bp-([a-f0-9]{32})-v/.exec(r.workflowId)?.[1]).filter(Boolean),
+        );
+        const groups = await Promise.all(
+          [...versions].map((key) => workspaceRequest("blueprints/" + key)),
+        );
+        if (page === location.hash && ready && !document.querySelector("dialog[open]"))
+          window.RunCompare.open({
+            runs,
+            selected: runs[1],
+            workflows: groups.flatMap((g) => g.versions),
+          });
+      },
       refreshRuns: () => restoreRuns(),
       inspect: async (id) =>
         openRun(fromServer(await workspaceRequest("runs/" + encodeURIComponent(id)))),
@@ -164,6 +186,8 @@
     panels = {
       batches: window.StudioBatches.create(host),
       deployments: window.StudioDeployments.create(host),
+      schedules: window.StudioSchedules.create(host),
+      monitoring: window.StudioMonitoring.create(host),
       home: window.FleetOverview.create({
         ...host,
         starters: window.StudioBuilder.templates,
@@ -381,9 +405,16 @@
     const route = name.split("/")[0];
     view = Object.hasOwn(views, route) ? route : "home";
     const isDesk = ["review", "inbox", "evaluation", "operations"].includes(view);
-    const standalone = ["builder", "insights", "tests", "home", "batches", "deployments"].includes(
-      view,
-    );
+    const standalone = [
+      "builder",
+      "insights",
+      "tests",
+      "home",
+      "batches",
+      "deployments",
+      "monitoring",
+      "schedules",
+    ].includes(view);
     $("#page-intro").hidden = standalone;
     $("#workflow-actions").hidden = isDesk || standalone;
     compareButton.hidden = view !== "history";
@@ -1278,7 +1309,7 @@
         profileError = error.message;
       }
       connectTools(profiles, profileError, data.regression);
-      window.WorkspaceSearch.connect({ entries: searchEntries, selectView });
+      window.WorkspaceSearch.connect({ entries: searchEntries, selectView, api: workspaceRequest });
       window.ReviewDesk.show(view, location.hash.slice(1));
       setText(
         "[data-runtime-status]",

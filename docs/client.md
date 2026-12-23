@@ -114,6 +114,21 @@ ignores proxy environment variables and rejects redirects. It accepts
 responses up to 16 MiB. Keep tokens and sensitive workflow outputs out of
 logs.
 
+## Operate a deployment
+
+```python
+snapshot = fleet.status()
+print(snapshot.unresolved, snapshot.blocked, snapshot.partial)
+for endpoint in snapshot.endpoints:
+    print(endpoint.name, endpoint.passed, endpoint.breached, endpoint.p95_ms)
+```
+
+Use `fleet.status()` for the [compact report](operations.md#check-workspace-status).
+Use `fleet.health()` and `fleet.endpoint_health("weekly-digest")` for versioned
+checks, recent requests and [incident review](monitoring.md). Use
+`fleet.schedules()` to list plans. The [schedule guide](schedules.md)
+covers preview, creation and changes with revision checks.
+
 ## Handle retries
 
 - Store a distinct request key for each logical submission or change. Use

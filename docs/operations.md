@@ -4,6 +4,49 @@ All commands below work offline after installing `pip install -e '.[dev,server]'
 Python factory files are trusted application code: loading a factory executes
 that file and calls its factory function.
 
+## Check workspace status
+
+Start `runefleet demo --port 8000` for a temporary example or connect to
+an existing Studio. From a second terminal, try these commands.
+
+```sh
+runefleet status
+runefleet status --json --check
+runefleet status --html workspace.html
+```
+
+The default origin is `http://127.0.0.1:8000`. Set `--url` to a different
+origin including any mount prefix, without the trailing `/studio`. For a
+shared workspace, supply a viewer credential via the `RUNEFLEET_TOKEN`
+environment variable. Use HTTPS outside loopback. The default request
+timeout is ten seconds and can be changed with `--timeout`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Report generated. With `--check`, none of the three conditions below was found. |
+| 3 | With `--check`, there is an unresolved incident (including acknowledged incidents), a blocked schedule, or the endpoint index is incomplete. |
+| 1 or 2 | Request, configuration or file error. Treat the report as unavailable. |
+
+The check runs once. It never submits work or changes a review. On a
+fresh demo it exits 3 because two completed requests missed “pilot”.
+[Resolve the incident](monitoring.md#investigate-a-missing-topic), then
+run the check again. A paused schedule alone does not fail the check.
+
+A single SQLite snapshot covers the first 50 visible endpoints in name
+order and all visible pending schedules. The top-level `partial` flag
+reports omitted endpoints. Each endpoint uses up to its 100 latest
+retained requests across revisions. Its individual `partial` flag marks
+older requests outside this window and does not change the exit code.
+An empty workspace has no alerts. Use a separate availability probe to
+verify a particular deployment exists and is serving traffic.
+
+The JSON and [printable HTML report](images/workspace-status.png) include
+endpoint and schedule names, revisions, counts, status and timing in UTC.
+Review names before sharing. The report omits prompts, outputs, rules,
+tokens, operator names and incident notes. Stopped and completed schedules
+remain accessible from [Schedules](schedules.md) subject to history limits.
+Studio offers the same HTML under **Monitoring → Download status report**.
+
 ## Runefleet Studio
 
 From the source checkout, install the server extra and start the bundled web

@@ -73,6 +73,9 @@
       filter = "All";
     const hero = el("section", "rf-hero");
     const stats = el("section", "rf-stats");
+    const operations = el("section", "rf-operations rf-card");
+    operations.setAttribute("aria-label", "Endpoint checks and schedules");
+    const notice = el("div", "rf-notice");
     const recent = el("section", "rf-card rf-activity");
     const guide = el("section", "rf-card rf-guide");
     const warning = el("p", "rf-alert");
@@ -171,7 +174,7 @@
           ? step("Explore the regression", "See why v2 kept duplicate actions", "history", () =>
               go(host.regression),
             )
-          : null,
+          : "",
         candidate
           ? step(
               "Inspect test report",
@@ -262,6 +265,102 @@
           "signal",
           "deployments",
         ),
+      );
+    }
+
+    function drawOperations(health, calendar) {
+      operations.replaceChildren();
+      notice.replaceChildren();
+      const list = health?.endpoints || [];
+      const plans = calendar?.schedules || [];
+      if (!list.length && !plans.length) return;
+      const incidents = list
+        .filter((d) => d.incident)
+        .sort((a, b) => b.incident.updated - a.incident.updated);
+      const endpoint =
+        incidents.find((d) => d.incident.status === "open") ||
+        incidents[0] ||
+        list.slice().sort((a, b) => (b.last_run?.started || 0) - (a.last_run?.started || 0))[0];
+      const blocked = plans.filter((p) => p.status === "blocked");
+      const due = plans
+        .filter((p) => p.status === "scheduled" && p.next_at != null)
+        .sort((a, b) => a.next_at - b.next_at);
+      const plan = blocked[0] || due[0];
+      if (health?.partial && !incidents.length)
+        notice.append(
+          button("Partial monitoring coverage", () => go("monitoring"), "rf-incident", "alert"),
+        );
+      if (incidents.length) {
+        const count = incidents.length;
+        notice.append(
+          button(
+            count +
+              " unresolved incident" +
+              (count === 1 ? "" : "s") +
+              (health.partial ? " · partial" : ""),
+            () => go(count === 1 ? "monitoring/" + endpoint.name : "monitoring"),
+            "rf-incident",
+            "alert",
+          ),
+        );
+      }
+      const link = (path, symbol, title, desc, extra, caution) => {
+        const item = button(title, () => go(path), "rf-operation" + (caution ? " rf-caution" : ""));
+        item.replaceChildren(
+          el("span", "rf-emblem", icon(symbol)),
+          el("span", "rf-op-title", el("strong", "", title), el("small", "", desc)),
+          extra || "",
+          icon("right"),
+        );
+        operations.append(item);
+      };
+      if (endpoint) {
+        const bars = el("span", "rf-signals");
+        const recent = (endpoint.recent_verdicts || []).slice().reverse();
+        for (const verdict of recent) {
+          const bar = el("span", "rf-verdict-" + verdict);
+          bar.title = verdict;
+          bars.append(bar);
+        }
+        bars.setAttribute("aria-hidden", "true");
+        const checked = endpoint.passed + endpoint.breached;
+        const summary = checked
+          ? endpoint.passed + " of " + checked + " passed checks"
+          : "No checks completed";
+        link(
+          "monitoring/" + endpoint.name,
+          "pulse",
+          endpoint.name,
+          summary + (endpoint.partial ? " · sampled" : "") + (endpoint.paused ? " · paused" : ""),
+          recent.length ? bars : null,
+          !!endpoint.incident,
+        );
+      } else
+        link(
+          "monitoring",
+          "pulse",
+          "Monitoring",
+          health ? "No visible endpoints" : "Unable to load checks",
+        );
+      let detail = calendar ? "No upcoming runs" : "Unable to load schedules";
+      if (blocked.length) detail = blocked.length + " blocked · Review schedule";
+      else if (plan)
+        detail =
+          "Next run · " +
+          new Date(plan.next_at * 1000).toLocaleString(undefined, {
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+          });
+      else if (!calendar?.enabled && calendar) detail = "Unattended runs unavailable";
+      link(
+        plan ? "schedules/" + plan.id : "schedules",
+        "calendar",
+        plan?.name || "Schedules",
+        detail,
+        null,
+        blocked.length,
       );
     }
 
@@ -366,7 +465,14 @@
     async function load() {
       const id = ++generation;
       clearTimeout(timer);
-      const endpoints = ["insights?days=7", "deployments", "runs?limit=10", "batches"];
+      const endpoints = [
+        "insights?days=7",
+        "deployments",
+        "runs?limit=10",
+        "batches",
+        "health",
+        "schedules",
+      ];
       const data = await Promise.allSettled(endpoints.map((path) => host.api(path)));
       if (id !== generation) return;
       const focus = document.activeElement;
@@ -375,13 +481,38 @@
       const failed = data.find((item) => item.status === "rejected");
       warning.textContent = failed ? "Some data is unavailable. " + failed.reason.message : "";
       drawStats();
+      drawOperations(data[4].value, data[5].value);
       drawGuide();
       drawRecent();
       if (label)
         [...recent.querySelectorAll("button")]
           .find((b) => b.textContent === label)
           ?.focus({ preventScroll: true });
-      if (insights?.summary.active && !failed) timer = setTimeout(load, 3000);
+      if (failed) return;
+      const calendar = data[5].value;
+      const next = Math.min(
+        ...calendar.schedules
+          .filter((p) => p.status === "scheduled" && p.next_at != null)
+          .map((p) => p.next_at),
+      );
+      if (insights?.summary.active || Number.isFinite(next)) {
+        const delay = insights?.summary.active
+          ? 3000
+          : Math.min(300000, Math.max(5000, 1000 * (next - calendar.server_time) + 500));
+        const follow = () => {
+          if (id !== generation) return;
+          if (
+            document.hidden ||
+            document.querySelector("dialog[open]") ||
+            operations.contains(document.activeElement) ||
+            guide.contains(document.activeElement) ||
+            notice.contains(document.activeElement)
+          )
+            timer = setTimeout(follow, 5000);
+          else load();
+        };
+        timer = setTimeout(follow, delay);
+      }
     }
 
     function show() {
@@ -390,12 +521,13 @@
         el(
           "header",
           "rf-head",
-          el("h1", "", "Command center"),
+          el("div", "rf-title", el("h1", "", "Command center"), notice),
           el("div", "rf-tools", refresh, batch, host.canOperate() ? add : null),
         ),
         warning,
         hero,
         stats,
+        operations,
         el("div", "rf-split", recent, guide),
       );
       choose(flows.find((f) => (f.blueprint_id || f.name) === selected) || flows[0]);

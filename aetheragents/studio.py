@@ -269,6 +269,7 @@ def _mount_studio(
     from .brief import mount_briefs
     from .discussion import mount_discussion
     from .durable import mount_runs
+    from .health import mount_health
     from .insights import mount_insights
     from .release_api import mount_reviews
     from .simulation import mount_simulation
@@ -294,6 +295,7 @@ def _mount_studio(
     mount_briefs(app, settings, authorize)
     mount_insights(app, settings, authorize)
     mount_test_lab(app, settings, authorize)
+    mount_health(app, settings, authorize)
 
     @app.get("/studio/api/workflows")
     async def catalog(person: Any = viewer) -> dict[str, Any]:

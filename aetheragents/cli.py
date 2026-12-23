@@ -362,6 +362,9 @@ def build_parser(*, prog: str = "aetheragents") -> argparse.ArgumentParser:
     parser.set_defaults(prog=prog)
     sub = parser.add_subparsers(dest="command", title="commands", metavar="COMMAND")
     from runefleet.demo import main as launch_demo
+    from runefleet.status import configure_status
+
+    configure_status(sub.add_parser("status", help="Check endpoint incidents and schedules"))
 
     demo = sub.add_parser("demo", help="Explore a temporary Studio with offline sample runs")
     demo.add_argument("--port", type=int, default=0, help="Loopback port (default: auto-select)")
