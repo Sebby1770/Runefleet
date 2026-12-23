@@ -2,6 +2,10 @@
 (() => {
   "use strict";
   const paths = {
+    calendar:
+      "M7 3v4M17 3v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 14h2m3 0h2m-7 3h2m3 0h2",
+    repeat: "M3 11V9a3 3 0 0 1 3-3h14l-3-3m3 3-3 3m4 4v2a3 3 0 0 1-3 3H4l3 3m-3-3 3-3",
+    alert: "M12 3 2 20h20L12 3ZM12 10v4m0 3h.01",
     deploy:
       "M4 17l3-3 3 3-3 3-4 1zM10 15l-2-4C11 5 16 3 21 3c0 5-2 10-8 13l-3-1ZM9 10H3l4-4h5m2 9v6l4-4v-5M15 9h.1",
     pulse: "M2 12h5l3-8 4 16 3-8h5",

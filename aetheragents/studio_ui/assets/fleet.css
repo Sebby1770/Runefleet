@@ -66,7 +66,7 @@
   background: #484071;
   color: #e6e0ff;
 }
-@media (max-height: 790px) {
+@media (max-height: 895px) {
   .sidebar .nav-link {
     min-height: 32px;
     padding-block: 6px;
@@ -888,4 +888,126 @@
   font-size: 0.75rem;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.rf-operations:empty,
+.rf-notice:empty {
+  display: none;
+}
+.rf-incident {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff1e8;
+  color: #9c4318;
+  border: 1px solid #f3d1ba;
+  border-radius: 24px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  padding: 6px 11px;
+}
+.rf-incident:hover {
+  background: #ffe2ce;
+}
+.rf-incident .icon {
+  width: 15px;
+  height: 15px;
+}
+.rf-operations {
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.33fr) minmax(0, 1fr);
+  overflow: hidden;
+}
+.rf-operation {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px clamp(12px, 1.5vw, 24px);
+}
+.rf-operation:focus-visible {
+  outline-offset: -3px;
+}
+.rf-operation:hover {
+  background: #f9f9ff;
+}
+.rf-operation + .rf-operation {
+  border-left: 1px solid var(--rule);
+}
+.rf-op-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.94rem;
+  letter-spacing: -0.02em;
+}
+.rf-op-title strong,
+.rf-op-title small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rf-op-title small {
+  margin-top: 4px;
+  letter-spacing: 0;
+}
+.rf-operation > .icon {
+  color: var(--muted);
+  flex: none;
+}
+.rf-operation:first-child .rf-emblem {
+  background: #e2f7f0;
+  color: #148268;
+}
+.rf-operations .rf-caution .rf-emblem {
+  background: #fff1e8;
+  color: #bd5317;
+}
+.rf-signals {
+  display: flex;
+  gap: 3px;
+  width: 34%;
+  max-width: 200px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.rf-signals span {
+  flex: 1;
+  max-width: 13px;
+  height: 26px;
+  border-radius: 3px;
+  background: #c2c6d6;
+}
+.rf-signals .rf-verdict-pass {
+  background: #3ab99d;
+}
+.rf-signals .rf-verdict-active {
+  background: #7d6eea;
+}
+.rf-signals .rf-verdict-breach {
+  background: #f07554;
+  height: 34px;
+}
+@media (max-width: 1020px) {
+  .rf-operations {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rf-operation + .rf-operation {
+    border-left: none;
+    border-top: 1px solid var(--rule);
+  }
+}
+@media (max-width: 510px) {
+  .rf-operation {
+    gap: 9px;
+    padding: 13px;
+  }
+  .rf-signals {
+    display: none;
+  }
+  .rf-incident {
+    padding: 5px 8px;
+  }
 }

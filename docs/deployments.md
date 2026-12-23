@@ -21,6 +21,11 @@ python -m runefleet.studio --database ./studio.sqlite3
 
 The workflow version identifies the immutable Builder definition. A separate **endpoint revision** increases on every change, including pause, resume and rollback. In this example, endpoint revision 3 serves workflow v1.
 
+Choose **View health** for [checks and incident history](monitoring.md).
+**Schedule run** creates a [schedule](schedules.md) pinned to the current
+endpoint revision. Each revision change blocks future scheduled requests
+until an operator explicitly reviews and accepts the new revision.
+
 ## Call from another program
 
 Use [FleetClient](client.md) from Python or send an HTTP request as shown below. Choose a distinct request key for each task. Keep it until the response arrives so a lost connection can be retried safely. These examples assume the default local server. For a protected workspace, include its bearer token on every call over HTTPS and keep the token out of prompts, URLs and logs.

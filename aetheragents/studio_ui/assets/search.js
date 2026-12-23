@@ -80,14 +80,49 @@
     clear();
     const current = (session = new AbortController());
     items = source.entries();
-    info = "Loading releases…";
+    info = "Loading workspace…";
     dialog.showModal();
     input.focus();
     render();
     try {
-      const latest = await window.ReviewDesk.reviews(current.signal);
+      const [reviews, health, schedules] = await Promise.allSettled([
+        window.ReviewDesk.reviews(current.signal),
+        source.api("health", { signal: current.signal }),
+        source.api("schedules", { signal: current.signal }),
+      ]);
       if (current !== session || !dialog.open) return;
-      for (const r of latest) {
+      for (const d of health.value?.endpoints || []) {
+        items.push({
+          kind: "Endpoint",
+          title: d.name,
+          hint:
+            d.workflow_name +
+            " · v" +
+            d.workflow_version +
+            " · " +
+            (d.paused ? "paused" : d.health),
+          keywords: "deployment " + d.workflow_id,
+          open: () => source.selectView("deployments/" + d.name),
+        });
+        if (d.incident)
+          items.push({
+            kind: "Incident",
+            title: d.name,
+            hint: d.incident.status + " · " + d.incident.reasons.join(" · "),
+            keywords: "monitoring health " + d.workflow_name,
+            open: () => source.selectView("monitoring/" + d.name),
+          });
+      }
+      for (const s of schedules.value?.schedules || []) {
+        items.push({
+          kind: "Schedule",
+          title: s.name,
+          hint: s.endpoint + " · " + s.status,
+          keywords: s.workflow_name,
+          open: () => source.selectView("schedules/" + s.id),
+        });
+      }
+      for (const r of reviews.value || []) {
         items.push({
           kind: "Release",
           title: r.release + " · " + r.title,
@@ -109,7 +144,9 @@
           open: () => source.selectView("review/" + r.id + "/evidence"),
         });
       }
-      info = "";
+      info = [reviews, health, schedules].some((r) => r.status === "rejected")
+        ? "Some results unavailable"
+        : "";
     } catch (error) {
       if (current !== session || !dialog.open) return;
       info = "Releases unavailable";

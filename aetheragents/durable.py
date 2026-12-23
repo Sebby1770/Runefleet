@@ -25,6 +25,7 @@ from .costs import estimate_cost
 from .deployments import mount_deployments
 from .llm.base import LLMProvider, StreamEvent, Usage, _managed_stream
 from .runstore import LostLease, RunConflict, RunStore, digest
+from .schedules import ScheduleStore, mount_schedules
 from .server import _error
 from .studio import StudioRunRequest, _local_event
 from .workspace import Identity, StudioSettings
@@ -210,6 +211,7 @@ class RunWorker:
     ) -> None:
         self.blueprints = blueprints
         self.store = store
+        self.schedules: ScheduleStore | None = None
         self.workflows = workflows
         self.timeout_s = timeout_s
         self.reserve = reserve
@@ -238,13 +240,20 @@ class RunWorker:
         await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _dispatch(self) -> None:
-        next_cleanup = 0.0
+        next_cleanup = next_tick = 0.0
         while True:
             self.wakeup.clear()
             try:
                 if time.monotonic() >= next_cleanup:
                     await asyncio.to_thread(self.store.purge)
                     next_cleanup = time.monotonic() + 3600
+                if self.schedules and time.monotonic() >= next_tick:
+                    try:
+                        await asyncio.to_thread(self.schedules.tick)
+                    except Exception as exc:
+                        # Keep ordinary queued work moving even when the timer needs a retry.
+                        _logger.warning("Schedule dispatch interrupted (%s).", type(exc).__name__)
+                    next_tick = time.monotonic() + 0.75
                 while await asyncio.to_thread(self.store.ready):
                     try:
                         release = self.reserve()
@@ -422,6 +431,7 @@ def mount_runs(
 
     mount_batches(app, settings, authorize, worker)
     mount_deployments(app, store, blueprints, authorize, worker.start, handled)
+    worker.schedules = mount_schedules(app, store, blueprints, authorize, handled)
 
     def response(payload: dict[str, Any], status: int = 200) -> JSONResponse:
         return JSONResponse(payload, status_code=status, headers={"Cache-Control": "no-store"})

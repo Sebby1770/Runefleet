@@ -457,7 +457,18 @@
           "rf-card dp-card",
           row(
             summary(label(d), "Revision " + d.revision + " · " + d.suite_name + " · " + score(d)),
-            report(d),
+            actions(
+              report(d),
+              button("View health", () => go("monitoring/" + d.name), "small-button", "pulse"),
+              write && !d.paused
+                ? button(
+                    "Schedule run",
+                    () => go("schedules/new/" + d.name),
+                    "small-button",
+                    "calendar",
+                  )
+                : null,
+            ),
           ),
           el("div", "dp-route", el("span", "", "POST"), url, copy),
         ),

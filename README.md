@@ -1,6 +1,6 @@
 # Runefleet
 
-**Build a team of Python agents, test it on real inputs, and serve the version that passed.**
+**Build, test, deploy and monitor multi-agent workflows in Python.**
 
 [![CI](https://github.com/Sebby1770/Runefleet/actions/workflows/ci.yml/badge.svg)](https://github.com/Sebby1770/Runefleet/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
@@ -8,12 +8,14 @@
 
 Runefleet brings a Python SDK and a visual workflow editor into one local
 workspace. Trace a surprising output back to its agent, turn that input into
-a regression test, and change the workflow behind a stable URL. The SDK core
+a regression test, and change the workflow behind a stable URL. Schedule
+recurring runs and catch missing content, slow responses or cost overruns
+even when every agent finishes successfully. The SDK core
 requires only Pydantic. Studio, model providers and telemetry are optional.
 
 ![Runefleet command center with a five-agent workflow, recent runs and a tested endpoint](docs/images/command-center.png)
 
-[Mobile preview](docs/images/command-center-mobile.png) · [Python SDK](#python-sdk) · [HTTP client](docs/client.md) · [Upgrading from AetherAgents](docs/migration.md)
+[Mobile preview](docs/images/command-center-mobile.png) · [Monitoring](docs/monitoring.md) · [Schedules](docs/schedules.md) · [Python SDK](#python-sdk) · [HTTP client](docs/client.md) · [Upgrading from AetherAgents](docs/migration.md)
 
 ## Try Runefleet Studio
 
@@ -32,21 +34,44 @@ runefleet demo --port 8000
 On Windows, activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell.
 If port 8000 is busy, run `runefleet demo` and open the address it prints.
 
+### Investigate a problem in the demo
+
+1. Open [Command center](http://127.0.0.1:8000/studio/). All 22 runs
+   completed. Only 11 of the 13 requests to `weekly-digest` passed its checks.
+2. Select **1 unresolved incident**. Two meeting digests omitted the required
+   topic “pilot”. Choose **Compare with passing run** to see what changed,
+   or **Create test** to bring the selected request into Test lab.
+3. In [Schedules](http://127.0.0.1:8000/studio/#schedules), open **Daily pilot
+   briefing** and inspect its first run. Filter the calendar by day to
+   see the other planned requests.
+
+![An open incident, its latency chart and a selected request missing the required topic](docs/images/monitoring.png)
+
 ### Follow a change from a failed test to a working endpoint
 
-1. Open [Command center](http://127.0.0.1:8000/studio/). The demo runs three
-   batches and two endpoint requests through the offline workflow engine.
-   Select an agent on the map to see how it gets its inputs.
-2. Choose **Explore the regression**. Version 2 finished running but kept two
-   copies of the same task. **Compare outputs** shows the change from version 1.
-   The run completion metric tracks execution. Test reports measure output quality.
-3. Open [weekly-digest](http://127.0.0.1:8000/studio/#deployments/weekly-digest).
-   Version 3 passed all five checks. Select **Send request**, then try **Roll back
-   to v1** and send the same input again. Inspect the revision on each request.
-4. Open [Batches](http://127.0.0.1:8000/studio/#batches) to import a CSV or JSON
-   dataset, inspect each result, and export the outputs in the original row order.
+1. In Command center, choose **Explore the regression**. Version 2 finished
+   running but kept duplicate actions. Compare the output with version 1.
+2. Open [weekly-digest](http://127.0.0.1:8000/studio/#deployments/weekly-digest).
+   Version 3 passed all five test checks. Select **Send request**, then try
+   **Roll back to v1**. Existing schedules wait for review when the revision changes.
+3. Open the blocked briefing and select **Review revision**. Check the
+   destination and prompt before allowing future requests to use v1.
+4. Open [Batches](http://127.0.0.1:8000/studio/#batches) to import a CSV or
+   JSON dataset and export results in the original order.
 
-![The weekly-digest endpoint with its request history, rollback control and Python client](docs/images/deployments.png)
+![Seven days of scheduled workflow requests with a searchable list](docs/images/schedules.png)
+
+For a printable summary, choose **Monitoring → Download status report**.
+You can also [check the workspace in CI](docs/operations.md#check-workspace-status)
+or export the same report from another terminal.
+
+```sh
+runefleet status --html workspace.html
+runefleet status --json --check
+```
+
+The second command exits with code 3 while the demo incident is unresolved.
+With a different port, pass `--url http://127.0.0.1:PORT` to both commands.
 
 Press Ctrl+C to end the demo and discard its temporary database. Start
 `runefleet studio` for a persistent local workspace. Neither command publishes

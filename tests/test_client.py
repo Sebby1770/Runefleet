@@ -209,3 +209,16 @@ def test_batch_report_promotion_and_rollback(studio):
     detail = fleet.deployment("notes")
     assert detail.deployment == active and len(detail.history) == 5
     assert detail.runs[0].id == run.id
+
+    # Only the direct deployment request contributes to production monitoring.
+    assert fleet.health().endpoints[0].recent_verdicts == ["pass"]
+    policy = fleet.set_policy("notes", base_version=0, required_text="Thursday")
+    assert policy.version == 1 and "Thursday" not in repr(policy)
+    incident = fleet.endpoint_health("notes").incident
+    assert incident.count == 1 and incident.latest_run_id == run.id
+    ack = fleet.triage("notes", "acknowledge", token=incident.token, note="Reviewing dates")
+    assert ack.author == "Maya" and "Reviewing dates" not in repr(ack)
+    reviewed = fleet.endpoint_health("notes")
+    assert reviewed.incident.status == "acknowledged" and reviewed.history == [ack]
+    fleet.triage("notes", "resolve", token=reviewed.incident.token, note="No deadline required")
+    assert fleet.endpoint_health("notes").incident is None

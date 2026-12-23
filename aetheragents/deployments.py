@@ -260,6 +260,28 @@ def _change(
     return _revision(db.execute(query + " AND d.revision=?", (*params, revision)).fetchone())
 
 
+def _admit(
+    db: sqlite3.Connection,
+    store: RunStore,
+    person: Identity,
+    name: str,
+    revision: int,
+    entry: dict,
+    prompt: str,
+    request_hash: str,
+) -> dict:
+    """Record the resolved endpoint alongside a direct or scheduled durable run."""
+    # Whitespace keeps this private run key out of the public API's key space.
+    state = store.create_in(db, person, entry, prompt, "deployment " + uuid4().hex)
+    db.execute(
+        """INSERT INTO studio_deployment_runs
+           (workspace,name,revision,request_hash,run_id) VALUES (?,?,?,?,?)""",
+        (person.workspace, name, revision, request_hash, state["id"]),
+    )
+    store.settings.audit(db, person, "deployment.run", f"{name}@{revision}/{state['id']}")
+    return state
+
+
 def _submit(
     store: RunStore,
     blueprints: BlueprintStore,
@@ -306,14 +328,7 @@ def _submit(
                 raise RunConflict("Deployment is paused.")
             entry = _resolve(blueprints, scope, head)
             revision = head["revision"]
-            # Whitespace keeps this private run key out of the public API's key space.
-            state = store.create_in(db, person, entry, request.prompt, "deployment " + uuid4().hex)
-            db.execute(
-                """INSERT INTO studio_deployment_runs
-                   (workspace,name,revision,request_hash,run_id) VALUES (?,?,?,?,?)""",
-                (scope, name, revision, request_hash, state["id"]),
-            )
-            store.settings.audit(db, person, "deployment.run", f"{name}@{revision}/{state['id']}")
+            state = _admit(db, store, person, name, revision, entry, request.prompt, request_hash)
         return {**state, "deployment": name, "deployment_revision": revision}
 
 
