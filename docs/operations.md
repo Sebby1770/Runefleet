@@ -47,6 +47,22 @@ tokens, operator names and incident notes. Stopped and completed schedules
 remain accessible from [Schedules](schedules.md) subject to history limits.
 Studio offers the same HTML under **Monitoring → Download status report**.
 
+## Check a workflow change in CI
+
+For built-in operations, test a checked-in [package](packages.md) directly
+with `runefleet package test candidate.runefleet.json --json`. A failed
+test returns exit code 1. Invalid packages return 2.
+
+For an [experiment](experiments.md#use-python-and-ci) submitted to Studio,
+read its paired results without starting new runs.
+
+```sh
+runefleet experiment "$EXPERIMENT_ID" --wait 60 --check --json --html comparison.html
+```
+
+A pass returns 0. A held or pending experiment returns 3. Other errors
+mean the result is unavailable. This check leaves endpoint revisions alone.
+
 ## Runefleet Studio
 
 From the source checkout, install the server extra and start the bundled web

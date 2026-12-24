@@ -2,6 +2,13 @@
 (() => {
   "use strict";
   const paths = {
+    experiment: "M4 5h16M4 19h16M8 5v6l-4 8m12-14v6l4 8M12 5v14M6 14h6m0-4h4",
+    package: "m12 3 9 5v9l-9 5-9-5V8l9-5ZM3 8l9 5 9-5m-9 5v9M7.5 5.5l9 5V14",
+    upload: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
+    swap: "M3 7h17l-4-4M21 17H4l4 4",
+    branch:
+      "M5 3v13m3 2a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM18 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm0 0q0 8-10 10",
+
     calendar:
       "M7 3v4M17 3v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 14h2m3 0h2m-7 3h2m3 0h2",
     repeat: "M3 11V9a3 3 0 0 1 3-3h14l-3-3m3 3-3 3m4 4v2a3 3 0 0 1-3 3H4l3 3m-3-3 3-3",

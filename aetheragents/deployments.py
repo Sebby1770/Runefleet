@@ -65,6 +65,19 @@ GROUP BY r.id
 HAVING MIN(w.catalog_revision)=MAX(w.catalog_revision)
 ORDER BY r.created DESC, r.id
 """
+# A new report can regrade old runs. Compare actual execution order per case,
+# including failures in reports whose other cases passed. Never read run outputs.
+_LATER_CASES = """
+SELECT e.position, r.verdicts
+FROM studio_test_reports AS r
+JOIN studio_test_evidence AS e ON e.report_id=r.id
+JOIN workflow_runs AS w ON w.id=e.run_id AND w.workspace=r.workspace
+    AND w.workflow_id=r.workflow_id
+JOIN studio_test_evidence AS chosen ON chosen.report_id=? AND chosen.position=e.position
+JOIN workflow_runs AS tested ON tested.id=chosen.run_id
+WHERE r.workspace=? AND r.suite_id=? AND r.suite_version=? AND r.workflow_id=?
+    AND (w.finished, w.rowid)>(tested.finished, tested.rowid)
+"""
 _REVISIONS = (
     """
 SELECT d.*, EXISTS (SELECT 1 """
@@ -126,6 +139,18 @@ def _candidates(
             continue
         entry = _entry(row)
         if digest(entry) != row["tested_revision"]:
+            continue
+        later = db.execute(
+            _LATER_CASES,
+            (
+                summary["id"],
+                scope,
+                summary["suite_id"],
+                summary["suite_version"],
+                row["workflow_id"],
+            ),
+        )
+        if any(not json.loads(case["verdicts"])[case["position"]]["passed"] for case in later):
             continue
         eligible.append(
             {

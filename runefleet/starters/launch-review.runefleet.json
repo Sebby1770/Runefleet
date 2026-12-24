@@ -1,0 +1,124 @@
+{
+  "format": "runefleet.workflow/v1",
+  "engine": "transforms-v1",
+  "definition": {
+    "name": "Launch review",
+    "description": "Turn release tasks into a fresh checklist and compare its length with the original plan.",
+    "prompt": "1) Nia will validate the checkout rollout.\n2) Ravi will confirm the rollback trigger.\n- Nia will validate the checkout rollout.\n3) Sol will publish release notes.\n4) Mira will check launch metrics after one hour.",
+    "nodes": [
+      {
+        "id": "plan",
+        "name": "Release plan",
+        "operation": "clean",
+        "description": "",
+        "depends_on": []
+      },
+      {
+        "id": "tasks",
+        "name": "Review tasks",
+        "operation": "checklist",
+        "description": "",
+        "depends_on": [
+          "plan"
+        ]
+      },
+      {
+        "id": "before",
+        "name": "Original size",
+        "operation": "stats",
+        "description": "Counts for the input plan.",
+        "depends_on": [
+          "plan"
+        ]
+      },
+      {
+        "id": "after",
+        "name": "Checklist size",
+        "operation": "stats",
+        "description": "Nonblank lines count the distinct checklist items.",
+        "depends_on": [
+          "tasks"
+        ]
+      },
+      {
+        "id": "review",
+        "name": "Launch review",
+        "operation": "combine",
+        "description": "Confirm owners and rollback criteria before signing off.",
+        "depends_on": [
+          "tasks",
+          "before",
+          "after"
+        ]
+      }
+    ]
+  },
+  "suite": {
+    "name": "Release readiness",
+    "cases": [
+      {
+        "name": "Merge duplicate launch tasks",
+        "prompt": "1) Check the canary.\n- Check the canary.\n2) Review payment errors.",
+        "checks": [
+          {
+            "node": "tasks",
+            "kind": "equals",
+            "value": "- [ ] Check the canary.\n- [ ] Review payment errors."
+          },
+          {
+            "node": "before",
+            "kind": "contains",
+            "value": "Nonblank lines: 3"
+          },
+          {
+            "node": "after",
+            "kind": "contains",
+            "value": "Nonblank lines: 2"
+          }
+        ]
+      },
+      {
+        "name": "Reset old completion marks",
+        "prompt": "- [x] Confirm readiness\n* [ ] Verify rollback",
+        "checks": [
+          {
+            "node": "tasks",
+            "kind": "equals",
+            "value": "- [ ] Confirm readiness\n- [ ] Verify rollback"
+          },
+          {
+            "node": "review",
+            "kind": "excludes",
+            "value": "[x]"
+          }
+        ]
+      },
+      {
+        "name": "Split an inline plan",
+        "prompt": "Nia checks the rollout. Sol publishes the notes.",
+        "checks": [
+          {
+            "node": "before",
+            "kind": "contains",
+            "value": "Nonblank lines: 1"
+          },
+          {
+            "node": "after",
+            "kind": "contains",
+            "value": "Nonblank lines: 2"
+          },
+          {
+            "node": "review",
+            "kind": "contains",
+            "value": "- [ ] Sol publishes the notes."
+          },
+          {
+            "node": "review",
+            "kind": "contains",
+            "value": "Confirm owners and rollback criteria"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -23,6 +23,7 @@ from .core.agent import Agent, AgentResult
 from .core.workflow import GraphEvent, GraphResult, NodeResult, WorkflowGraph
 from .costs import estimate_cost
 from .deployments import mount_deployments
+from .experiments import mount_experiments
 from .llm.base import LLMProvider, StreamEvent, Usage, _managed_stream
 from .runstore import LostLease, RunConflict, RunStore, digest
 from .schedules import ScheduleStore, mount_schedules
@@ -430,6 +431,7 @@ def mount_runs(
             raise HTTPException(403, str(exc)) from exc
 
     mount_batches(app, settings, authorize, worker)
+    mount_experiments(app, settings, authorize, worker, blueprints)
     mount_deployments(app, store, blueprints, authorize, worker.start, handled)
     worker.schedules = mount_schedules(app, store, blueprints, authorize, handled)
 

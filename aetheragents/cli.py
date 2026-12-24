@@ -362,8 +362,16 @@ def build_parser(*, prog: str = "aetheragents") -> argparse.ArgumentParser:
     parser.set_defaults(prog=prog)
     sub = parser.add_subparsers(dest="command", title="commands", metavar="COMMAND")
     from runefleet.demo import main as launch_demo
+    from runefleet.experiment import configure_parser as configure_experiment
+    from runefleet.packages import configure_parser as configure_packages
     from runefleet.status import configure_status
 
+    configure_experiment(
+        sub.add_parser("experiment", help="Inspect a paired evaluation and check its verdict")
+    )
+    configure_packages(
+        sub.add_parser("package", help="Validate, compare and test portable workflows")
+    )
     configure_status(sub.add_parser("status", help="Check endpoint incidents and schedules"))
 
     demo = sub.add_parser("demo", help="Explore a temporary Studio with offline sample runs")

@@ -65,6 +65,36 @@ final nodes. Fetch `fleet.run(row.run_id)` for intermediate steps when
 Use `fleet.batch(batch.id)` to check progress or
 `fleet.cancel_batch(batch.id)` to stop outstanding work.
 
+## Compare versions and save a portable copy
+
+With the demo running on port 8000, export the candidate and the exact suite
+revision used in the comparison. The demo uses built-in operations, so you
+can repeat its checks locally.
+
+```python
+from pathlib import Path
+from runefleet.client import FleetClient
+
+fleet = FleetClient("http://127.0.0.1:8000")
+sample = next(
+    item for item in fleet.experiments().experiments
+    if item.name == "Restore action items"
+)
+result = fleet.experiment(sample.id)
+print(result.verdict, result.candidate.pass_pct)
+bundle = fleet.export_package(
+    result.candidate_id, suite_id=result.suite_id, suite_version=result.suite_version
+)
+Path("digest.runefleet.json").write_text(bundle.package.to_json(), encoding="utf-8")
+print(bundle.package.run_tests()["passed"])
+```
+
+See [running a paired experiment](experiments.md#use-python-and-ci) for
+submission, retries and limits. Use `fleet.cancel_experiment(id)` to stop
+remaining runs or `fleet.experiment_report(id)` to save passing evidence.
+Neither operation promotes a workflow. For [package transfer](packages.md#use-the-python-sdk),
+preview the dependencies on the destination before importing a copy.
+
 ## Review and change an endpoint
 
 `fleet.deployments()` returns the current endpoints and eligible reports.

@@ -1,0 +1,109 @@
+{
+  "format": "runefleet.workflow/v1",
+  "engine": "transforms-v1",
+  "definition": {
+    "name": "Support handoff",
+    "description": "Summarize a support thread and surface recurring terms for the next shift.",
+    "prompt": "Case 2184 concerns delayed invoice exports.\nThe customer can open invoices but the export stays pending.\nTwo invoice exports are still pending after a retry.\nMina will check the export queue and reply by 16:00 UTC.",
+    "nodes": [
+      {
+        "id": "thread",
+        "name": "Support thread",
+        "operation": "clean",
+        "description": "",
+        "depends_on": []
+      },
+      {
+        "id": "context",
+        "name": "Key details",
+        "operation": "brief",
+        "description": "",
+        "depends_on": [
+          "thread"
+        ]
+      },
+      {
+        "id": "terms",
+        "name": "Recurring terms",
+        "operation": "keywords",
+        "description": "",
+        "depends_on": [
+          "thread"
+        ]
+      },
+      {
+        "id": "handoff",
+        "name": "Shift handoff",
+        "operation": "combine",
+        "description": "Verify the case number, next owner and reply deadline against the original thread.",
+        "depends_on": [
+          "context",
+          "terms"
+        ]
+      }
+    ]
+  },
+  "suite": {
+    "name": "Handoff quality",
+    "cases": [
+      {
+        "name": "Preserve the promised reply",
+        "prompt": "Case   2184 is waiting for an export.\n\nMina  will reply by   16:00 UTC.",
+        "checks": [
+          {
+            "node": "thread",
+            "kind": "equals",
+            "value": "Case 2184 is waiting for an export.\nMina will reply by 16:00 UTC."
+          },
+          {
+            "node": "handoff",
+            "kind": "contains",
+            "value": "Mina will reply by 16:00 UTC."
+          }
+        ]
+      },
+      {
+        "name": "Count repeated symptoms",
+        "prompt": "Export pending. Export pending. EXPORT pending.",
+        "checks": [
+          {
+            "node": "terms",
+            "kind": "equals",
+            "value": "export × 3\npending × 3"
+          },
+          {
+            "node": "context",
+            "kind": "equals",
+            "value": "Export pending."
+          },
+          {
+            "node": "handoff",
+            "kind": "contains",
+            "value": "pending × 3"
+          }
+        ]
+      },
+      {
+        "name": "Skip unrelated small talk",
+        "prompt": "Thanks. Checkout failed twice. Checkout failed again. Refund failed at checkout.",
+        "checks": [
+          {
+            "node": "context",
+            "kind": "excludes",
+            "value": "Thanks."
+          },
+          {
+            "node": "context",
+            "kind": "contains",
+            "value": "Refund failed at checkout."
+          },
+          {
+            "node": "handoff",
+            "kind": "contains",
+            "value": "Verify the case number"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -73,6 +73,16 @@ jobs:
           cd /tmp
           /tmp/runefleet-core/bin/python -c 'from runefleet import Agent, MockProvider, WorkflowGraph; import aetheragents; assert Agent is aetheragents.Agent; graph = WorkflowGraph([Agent("a", MockProvider(["ok"]))], [{"id": "a", "agent": "a"}]); assert graph.run("go").outputs == {"a": "ok"}'
 
+          /tmp/runefleet-core/bin/python - <<'PY'
+          from importlib.resources import files
+          from runefleet.packages import WorkflowPackage
+
+          starters = list(files("runefleet").joinpath("starters").glob("*.runefleet.json"))
+          assert len(starters) == 3
+          for starter in starters:
+              assert WorkflowPackage.load(starter).run_tests()["failed"] == 0, starter
+          PY
+
       - name: Install Studio from the built wheel and prepare Chromium
         run: |
           wheels=(dist/*.whl)
@@ -86,6 +96,6 @@ jobs:
           trap 'kill "$studio_pid"' EXIT
           curl --silent --show-error --fail --retry-connrefused --retry 12 --retry-delay 1 \
             http://127.0.0.1:8765/studio/ --output /dev/null
-          for suite in overview insights release studio compare replay builder lab profiles batches deployments schedules monitoring; do
+          for suite in overview insights release studio compare replay builder lab profiles batches deployments schedules monitoring experiments packages; do
             /tmp/runefleet-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_$suite.py" http://127.0.0.1:8765/studio/
           done

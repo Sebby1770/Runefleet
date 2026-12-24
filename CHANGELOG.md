@@ -12,10 +12,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **AetherAgents is now Runefleet.** Use the `runefleet` package and CLI.
   Existing `aetheragents` imports, commands and workspace files continue to work.
   See the [migration guide](docs/migration.md).
+- Promotion checks compare the execution order for each test case. Regrading
+  older runs cannot hide a newer graded failure for the same workflow
+  version and suite revision.
+
 - Studio opens to **Command center**. Select an agent in the workflow map to
   edit it or open a recent run for replay. Builder remains at `#builder`.
 
 ### Added
+
+- **[Experiments](docs/experiments.md)** compare two workflow versions on
+  identical inputs. Repeat each case, inspect inconsistent outcomes and
+  check latency and cost limits. Save a passing candidate as a Test lab
+  report. Use `runefleet experiment` to check the result in CI or export
+  a printable brief.
+- **[Packages](docs/packages.md)** show which agents changed, export a
+  workflow with its tests, and import a separate copy in one transaction.
+  Three offline starters cover support, launch and editorial workflows.
+  The core CLI can validate, compare and test package files.
+- The Python client supports both workflows. Command center lists recent
+  experiments and the search palette finds them by name or ID. The desktop
+  sidebar remembers its collapsed state.
 
 - **Schedules** dispatch a bounded set of requests to a reviewed endpoint
   revision. Inspect the next seven days, pause future work and review changes

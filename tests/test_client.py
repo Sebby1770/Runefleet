@@ -222,3 +222,97 @@ def test_batch_report_promotion_and_rollback(studio):
     assert reviewed.incident.status == "acknowledged" and reviewed.history == [ack]
     fleet.triage("notes", "resolve", token=reviewed.incident.token, note="No deadline required")
     assert fleet.endpoint_health("notes").incident is None
+
+
+def test_package_experiment_and_ci_handoff(studio, tmp_path, monkeypatch, capsys):
+    import json
+
+    from runefleet.cli import main
+    from runefleet.experiment import render_brief
+    from runefleet.packages import WorkflowPackage
+
+    httpx = pytest.importorskip("httpx")
+    fleet = FleetClient(studio, token="editor")
+    reader = FleetClient(studio, token="reader")
+    text = "Sensitive trial sample."
+    source = WorkflowPackage.create(
+        {"name": "Notebook", "nodes": [{"name": "List", "id": "items", "operation": "clean"}]},
+        {
+            "name": "Action list",
+            "cases": [
+                {
+                    "name": "Format action",
+                    "prompt": text,
+                    "checks": [{"node": "items", "kind": "equals", "value": "- [ ] " + text}],
+                }
+            ],
+        },
+    )
+    assert reader.preview_package(source).summary.can_import
+    with pytest.raises(FleetError) as denied:
+        reader.import_package(source, request_key="read-only")
+    assert denied.value.status == 403
+    first = fleet.import_package(source, request_key="notebook", name="Notebook 1")
+    assert fleet.import_package(source, request_key="notebook", name="Notebook 1") == first
+    with pytest.raises(ValueError):
+        reader.export_package(first.workflow.id, suite_id=first.suite.id)
+    exported = reader.export_package(
+        first.workflow.id, suite_id=first.suite.id, suite_version=first.suite.version
+    )
+    assert exported.package.suite == source.suite
+    assert exported.package.run_tests()["failed"] == 1
+    definition = source.definition.model_dump()
+    definition["nodes"][0]["operation"] = "checklist"
+    response = httpx.post(
+        studio + "/studio/api/blueprints",
+        headers={"Authorization": "Bearer editor"},
+        json={
+            "blueprint_id": first.workflow.blueprint_id,
+            "base_version": 1,
+            "definition": definition,
+            "request_key": "notebook-v2",
+        },
+        trust_env=False,
+    )
+    response.raise_for_status()
+    candidate_id = response.json()["id"]
+    plan = dict(
+        name="Compare <script>notes</script>",
+        suite_id=first.suite.id,
+        suite_version=1,
+        repeats=2,
+        request_key="compare-v2",
+    )
+    job = fleet.submit_experiment(first.workflow.id, candidate_id, **plan)
+    assert fleet.submit_experiment(first.workflow.id, candidate_id, **plan).id == job.id
+    completed = reader.wait_experiment(job.id, timeout=15)
+    assert completed.candidate.passed == 2 and completed.improvements == 1
+    assert completed.verdict == "pass" and text not in repr(completed)
+    assert completed.cases[0].candidate[1].checks[0].actual == "- [ ] " + text
+    assert reader.experiments().experiments[0].id == job.id
+    report = fleet.experiment_report(job.id)
+    assert fleet.experiment_report(job.id) == report
+    assert reader.experiment(job.id).report_id == report.report_id
+    assert report.report_id in {c.report_id for c in reader.deployments().candidates}
+    assert fleet.cancel_experiment(job.id).status == "completed"
+    for bad in ("", "../reports", "a" * 33):
+        with pytest.raises(ValueError):
+            fleet.experiment(bad)
+    monkeypatch.setenv("RUNEFLEET_TOKEN", "reader")
+    out = tmp_path / "experiment.html"
+    args = ["--url", studio, "--wait", "10", "--check", "--json", "--html", str(out)]
+    assert main(["experiment", job.id, *args]) == 0
+    value = capsys.readouterr().out
+    assert json.loads(value)["cases"][0]["candidate"] == ["pass", "pass"]
+    html = out.read_text(encoding="utf-8")
+    assert html == render_brief(completed)
+    assert "<script>" not in html and "&lt;script&gt;" in html
+    assert text not in html + value and "default-src 'none'" in html
+    plan["request_key"] = "compare-v1"
+    failed = fleet.submit_experiment(candidate_id, first.workflow.id, **plan)
+    assert main(["experiment", failed.id, *args]) == 3
+    assert json.loads(capsys.readouterr().out)["regressions"] == 1
+    assert "Hold candidate" in out.read_text(encoding="utf-8")
+    with pytest.raises(FleetError) as hold:
+        fleet.experiment_report(failed.id)
+    assert hold.value.status == 409

@@ -53,6 +53,12 @@ Request keys are scoped to the workspace and endpoint. A retry with the same key
 
 - An operator or admin can change an endpoint and submit requests. All workspace members can read its history and follow the associated runs. Studio derives the workspace from the authenticated identity.
 - A promotion needs the latest server-graded report for that workflow version and the current revision of the selected suite. Every case must pass. Evidence must still exist and match the installed workflow engine. Every [agent profile](agent-profiles.md) must still be available at its pinned revision.
+- For each case, Studio also checks when the underlying runs finished. A later
+  graded failure for the same workflow version, suite revision and case blocks
+  promotion, even if you just saved a new report from older passing runs.
+  Rerun the failing case and save a passing report. Other passing cases can
+  reuse their existing evidence.
+
 - An endpoint keeps its original workflow and suite IDs. New versions of either can qualify through new passing reports. To switch to a different suite, create a different endpoint.
 - **Pause endpoint** blocks new requests through that address. Accepted jobs continue. Direct Builder runs and other endpoints have independent admission. Use the workspace pause to block new work across the workspace. A promotion or rollback preserves the endpoint's pause state.
 - Rollback can restore an earlier promotion even after its test inputs and outputs expire. The pinned engine and profiles must still be available. Changes to the installed engine require new tests before a new version can serve requests.
