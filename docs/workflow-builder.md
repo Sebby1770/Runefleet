@@ -4,6 +4,10 @@ Turn meeting notes into a short brief, a checklist and a list of recurring topic
 
 [Desktop preview](images/builder.png) · [Mobile preview](images/builder-mobile.png)
 
+To see which outputs an edit could affect, open [Packages](packages.md)
+and compare two saved versions. You can also start with a tested support,
+launch or editorial workflow from **Packages → Import package**.
+
 ## Try a change
 
 From the repository root in a Python 3.10+ virtual environment, install the Studio extra and start a local workspace.

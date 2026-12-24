@@ -79,6 +79,14 @@ class BlueprintStore:
         return self._profiles if workspace == self.settings.workflow_workspace else self._empty
 
     def publish(self, person: Identity, request: PublishRequest) -> dict[str, Any]:
+        with self.settings.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            return self.publish_in(db, person, request)
+
+    def publish_in(
+        self, db: sqlite3.Connection, person: Identity, request: PublishRequest
+    ) -> dict[str, Any]:
+        """Publish in the caller's write transaction, shared with package import."""
         definition = request.definition
         values = [definition.name, definition.description, definition.prompt]
         for node in definition.nodes:
@@ -93,59 +101,57 @@ class BlueprintStore:
         scope = person.workspace
         request_hash = digest(request.request_key)
         signature = digest(request.model_dump(mode="json"))
-        with self.settings.connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            prior = db.execute(
-                """SELECT * FROM studio_blueprints
-                   WHERE workspace=? AND author=? AND request_hash=?""",
-                (scope, person.user, request_hash),
-            ).fetchone()
-            if prior:
-                if prior["signature"] != signature:
-                    raise HTTPException(409, "This request key belongs to different inputs.")
-                return _entry(prior)
+        prior = db.execute(
+            """SELECT * FROM studio_blueprints
+               WHERE workspace=? AND author=? AND request_hash=?""",
+            (scope, person.user, request_hash),
+        ).fetchone()
+        if prior:
+            if prior["signature"] != signature:
+                raise HTTPException(409, "This request key belongs to different inputs.")
+            return _entry(prior)
 
-            try:
-                self.profiles(scope).require(definition)
-            except ValueError as exc:
-                raise HTTPException(409, str(exc)) from exc
+        try:
+            self.profiles(scope).require(definition)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
 
-            key = request.blueprint_id or uuid4().hex
-            if request.blueprint_id:
-                current = db.execute(
-                    "SELECT MAX(version) FROM studio_blueprints WHERE workspace=? AND blueprint_id=?",
-                    (scope, key),
-                ).fetchone()[0]
-                if current is None:
-                    raise HTTPException(404, "Workflow unavailable.")
-                if current != request.base_version:
-                    raise HTTPException(409, "A newer version exists. Reopen it before publishing.")
+        key = request.blueprint_id or uuid4().hex
+        if request.blueprint_id:
+            current = db.execute(
+                "SELECT MAX(version) FROM studio_blueprints WHERE workspace=? AND blueprint_id=?",
+                (scope, key),
+            ).fetchone()[0]
+            if current is None:
+                raise HTTPException(404, "Workflow unavailable.")
+            if current != request.base_version:
+                raise HTTPException(409, "A newer version exists. Reopen it before publishing.")
 
-            version = request.base_version + 1
-            workflow_id = f"bp-{key}-v{version}"
-            db.execute(
-                """INSERT INTO studio_blueprints
-                   (workspace, blueprint_id, version, workflow_id, author, created,
-                    definition, request_hash, signature)
-                   VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    scope,
-                    key,
-                    version,
-                    workflow_id,
-                    person.user,
-                    time.time(),
-                    definition.model_dump_json(),
-                    request_hash,
-                    signature,
-                ),
-            )
-            self.settings.audit(db, person, "blueprint.published", workflow_id)
-            row = db.execute(
-                "SELECT * FROM studio_blueprints WHERE workspace=? AND workflow_id=?",
-                (scope, workflow_id),
-            ).fetchone()
-            return _entry(row)
+        version = request.base_version + 1
+        workflow_id = f"bp-{key}-v{version}"
+        db.execute(
+            """INSERT INTO studio_blueprints
+               (workspace, blueprint_id, version, workflow_id, author, created,
+                definition, request_hash, signature)
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                scope,
+                key,
+                version,
+                workflow_id,
+                person.user,
+                time.time(),
+                definition.model_dump_json(),
+                request_hash,
+                signature,
+            ),
+        )
+        self.settings.audit(db, person, "blueprint.published", workflow_id)
+        row = db.execute(
+            "SELECT * FROM studio_blueprints WHERE workspace=? AND workflow_id=?",
+            (scope, workflow_id),
+        ).fetchone()
+        return _entry(row)
 
     def latest(self, workspace: str) -> list[dict[str, Any]]:
         with self.settings.connect() as db:

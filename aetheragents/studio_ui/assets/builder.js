@@ -924,6 +924,29 @@
         const { versions } = await host.api("blueprints/" + base.blueprint_id);
         if (disposed || !dialog.open || !list.isConnected) return;
         list.replaceChildren();
+        const packages = button(
+          "Compare & export",
+          () => {
+            dialog.close();
+            host.selectView("packages/" + base.id);
+          },
+          "small-button",
+          "package",
+        );
+        const actions = el("div", "dialog-actions", packages);
+        if (versions.length > 1 && host.canOperate())
+          actions.append(
+            button(
+              "New experiment",
+              () => {
+                dialog.close();
+                host.selectView("experiments/new/" + base.id);
+              },
+              "small-button",
+              "experiment",
+            ),
+          );
+        list.append(actions);
         for (const v of versions) {
           const row = el(
             "div",

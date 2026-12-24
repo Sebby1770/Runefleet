@@ -93,6 +93,7 @@ def _seed(port: int) -> dict[str, str]:
     suite: dict[str, Any] = {}
     links = {"Endpoint": "deployments/" + _ENDPOINT}
     revision = 0
+    versions: dict[int, str] = {}
     for version in (1, 2, 3):
         flow = post(
             "blueprints",
@@ -102,6 +103,7 @@ def _seed(port: int) -> dict[str, str]:
             request_key=f"publish-{version}",
         )
         blueprint_id = flow["blueprint_id"]
+        versions[version] = flow["id"]
         if not suite:
             suite = post(
                 "test-suites", blueprint_id=blueprint_id, name="Meeting essentials", cases=_CASES
@@ -145,6 +147,28 @@ def _seed(port: int) -> dict[str, str]:
             raise RuntimeError("Example endpoint did not complete.")
         links["Passing report"] = "tests/report/" + report["id"]
         links["Batch results"] = "batches/" + batch.id
+    for previous, proposed, repeats, name in [
+        (1, 2, 1, "Checklist regression"),
+        (2, 3, 2, "Restore action items"),
+    ]:
+        job = client.submit_experiment(
+            versions[previous],
+            versions[proposed],
+            suite_id=suite["id"],
+            suite_version=suite["version"],
+            repeats=repeats,
+            name=name,
+            request_key=f"experiment-{proposed}",
+        )
+        outcome = client.wait_experiment(job.id)
+        if proposed == 2:
+            if outcome.verdict != "hold" or outcome.regressions != 1:
+                raise RuntimeError("Expected the broken checklist to block the candidate.")
+        elif outcome.verdict != "pass" or outcome.improvements != 1:
+            raise RuntimeError("Expected the repair to pass both trials.")
+        links[name] = "experiments/" + outcome.id
+    links["Packages"] = "packages/" + versions[3]
+
     # A workflow can finish successfully and still miss a required topic.
     client.set_policy(_ENDPOINT, base_version=0, required_text="pilot")
     meetings = [
@@ -246,6 +270,7 @@ def main(args: argparse.Namespace) -> int:
             app.state.demo_regression = links["Regression"]
             if args.check:
                 print("Demo passed. Three batches, one regression and two successful promotions.")
+                print("Two experiments held the regression and verified the repair.")
                 print("Scheduled briefing completed. Monitoring caught two missing topics.")
                 return 0
             base = f"http://127.0.0.1:{port}/studio/"

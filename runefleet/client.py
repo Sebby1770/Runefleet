@@ -14,11 +14,12 @@ import time
 from collections.abc import Sequence
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from typing import Literal, TypeVar
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import RunefleetError, __version__
+from .packages import PackageImport, PackagePreview, WorkflowPackage
 
 _MAX_RESPONSE = 16 * 1024 * 1024
 Action = Literal["promote", "rollback", "pause", "resume"]
@@ -354,8 +355,101 @@ class StatusReport(_Snapshot):
         return self.partial or bool(self.unresolved or self.blocked)
 
 
-_Result = TypeVar("_Result", bound=_Snapshot)
-_Job = TypeVar("_Job", Run, Batch)
+class ExperimentMetrics(_Snapshot):
+    passed: int
+    evaluated: int
+    pass_pct: float | None
+    p95_ms: float | None
+    cost_usd: float | None
+    tokens: int
+    checks_passed: int
+    checks_total: int
+
+
+class ExperimentCheck(_Snapshot):
+    node: str
+    kind: str
+    value: str = Field(repr=False)
+    passed: bool
+    reason: str
+    actual: str | None = Field(repr=False)
+    truncated: bool
+
+
+class ExperimentTrial(_Snapshot):
+    run_id: str | None
+    status: Status | Literal["expired"]
+    duration_ms: float | None
+    cost_usd: float | None
+    tokens: int
+    passed: bool | None
+    reasons: list[str]
+    checks: list[ExperimentCheck]
+
+
+class ExperimentCase(_Snapshot):
+    name: str
+    prompt: str = Field(repr=False)
+    change: Literal["pending", "unchanged", "regression", "improvement", "flaky", "incomplete"]
+    baseline: list[ExperimentTrial]
+    candidate: list[ExperimentTrial]
+
+
+class ExperimentSummary(_Snapshot):
+    id: str
+    name: str
+    author: str
+    created: float
+    blueprint_id: str
+    workflow_name: str
+    baseline_id: str
+    candidate_id: str
+    baseline_version: int
+    candidate_version: int
+    suite_id: str
+    suite_version: int
+    suite_name: str
+    repeats: int
+    max_latency_ms: int | None
+    max_cost_usd: float | None
+    status: Literal["queued", "running", "completed", "cancelled", "expired"]
+    total: int
+    finished: int
+    queued: int
+    running: int
+    completed: int
+    failed: int
+    cancelled: int
+    expired: int
+    verdict: Literal["pending", "pass", "hold"]
+    reasons: list[str]
+    regressions: int
+    improvements: int
+    flaky: int
+    baseline: ExperimentMetrics
+    candidate: ExperimentMetrics
+    report_id: str | None
+
+    @property
+    def done(self) -> bool:
+        return self.finished == self.total
+
+
+class Experiment(ExperimentSummary):
+    cases: list[ExperimentCase]
+
+
+class ExperimentIndex(_Snapshot):
+    limit: int
+    experiments: list[ExperimentSummary]
+
+
+class ExperimentReport(_Snapshot):
+    report_id: str
+
+
+_Result = TypeVar("_Result", bound=BaseModel)
+_Job = TypeVar("_Job", Run, Batch, Experiment)
 
 
 def _timeout(value: float) -> float:
@@ -619,6 +713,91 @@ class FleetClient:
 
     def cancel_batch(self, batch_id: str) -> Batch:
         return self._request(Batch, _path("batches", batch_id) + "/cancel", {})
+
+    def experiments(self) -> ExperimentIndex:
+        """Fetch recent paired evaluations and the maximum number of runs per submission."""
+        return self._request(ExperimentIndex, "/experiments")
+
+    def experiment(self, experiment_id: str) -> Experiment:
+        return self._request(Experiment, _path("experiments", experiment_id))
+
+    def submit_experiment(
+        self,
+        baseline_id: str,
+        candidate_id: str,
+        *,
+        suite_id: str,
+        suite_version: int,
+        name: str,
+        request_key: str,
+        repeats: int = 1,
+        max_latency_ms: int | None = None,
+        max_cost_usd: float | None = None,
+    ) -> Experiment:
+        """Queue two runs per case and repeat, pinned to a specific suite revision."""
+        return self._request(
+            Experiment,
+            "/experiments",
+            {
+                "baseline_id": baseline_id,
+                "candidate_id": candidate_id,
+                "name": name,
+                "suite_id": suite_id,
+                "suite_version": suite_version,
+                "repeats": repeats,
+                "max_latency_ms": max_latency_ms,
+                "max_cost_usd": max_cost_usd,
+                "request_key": _key(request_key),
+            },
+        )
+
+    def cancel_experiment(self, experiment_id: str) -> Experiment:
+        return self._request(Experiment, _path("experiments", experiment_id) + "/cancel", {})
+
+    def wait_experiment(self, experiment_id: str, *, timeout: float = 60.0) -> Experiment:
+        return self._wait(Experiment, _path("experiments", experiment_id), timeout)
+
+    def experiment_report(self, experiment_id: str) -> ExperimentReport:
+        """Create or fetch the passing candidate's Test lab report without deploying."""
+        return self._request(ExperimentReport, _path("experiments", experiment_id) + "/report", {})
+
+    def export_package(
+        self, workflow_id: str, *, suite_id: str | None = None, suite_version: int | None = None
+    ) -> PackagePreview:
+        """Export a saved version, optionally including one pinned test suite."""
+        if (suite_id is None) != (suite_version is None):
+            raise ValueError("Specify both suite_id and suite_version or neither.")
+        query = {"workflow_id": workflow_id}
+        if suite_id is not None:
+            query.update(suite_id=suite_id, suite_version=str(suite_version))
+        return self._request(PackagePreview, "/packages/export?" + urlencode(query))
+
+    def preview_package(
+        self, package: WorkflowPackage, *, name: str | None = None
+    ) -> PackagePreview:
+        """Verify profile bindings and workspace policy without saving a copy."""
+        return self._request(
+            PackagePreview,
+            "/packages/preview",
+            {
+                "content": package.to_json(),
+                "name": name,
+            },
+        )
+
+    def import_package(
+        self, package: WorkflowPackage, *, request_key: str, name: str | None = None
+    ) -> PackageImport:
+        """Save a separate copy. This operation does not execute agents or publish an endpoint."""
+        return self._request(
+            PackageImport,
+            "/packages/import",
+            {
+                "content": package.to_json(),
+                "name": name,
+                "request_key": _key(request_key),
+            },
+        )
 
     def status(self) -> StatusReport:
         """Fetch a single read-only snapshot of endpoint checks and pending schedules."""

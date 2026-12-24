@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "runefleet"
-version = "0.12.0"
+version = "0.13.0"
 description = "Build, test and operate multi-agent workflows in Python and Runefleet Studio"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -82,5 +82,5 @@ python_version = "3.10"
 ignore_missing_imports = true
 
 [tool.setuptools.package-data]
-runefleet = ["py.typed"]
+runefleet = ["py.typed", "starters/*.runefleet.json"]
 aetheragents = ["py.typed", "studio_ui/index.html", "studio_ui/assets/*"]

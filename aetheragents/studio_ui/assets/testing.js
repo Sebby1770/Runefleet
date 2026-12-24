@@ -1236,6 +1236,28 @@
                 ? el(
                     "div",
                     "tl-tools",
+                    writable && !modified && state.versions.length > 1
+                      ? button(
+                          "New experiment",
+                          () =>
+                            host.selectView(
+                              "experiments/new/" + flow.id + "/" + suite.id + "/" + suite.version,
+                            ),
+                          "small-button",
+                          "experiment",
+                        )
+                      : null,
+                    !modified
+                      ? button(
+                          "Export package",
+                          () =>
+                            host.selectView(
+                              "packages/" + flow.id + "/" + suite.id + "/" + suite.version,
+                            ),
+                          "small-button",
+                          "package",
+                        )
+                      : null,
                     writable && !report.failed && !modified
                       ? button(
                           "Deploy workflow",

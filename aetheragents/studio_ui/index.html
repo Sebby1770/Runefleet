@@ -39,6 +39,10 @@
     <script defer src="./assets/monitoring.js"></script>
     <link rel="stylesheet" href="./assets/schedules.css" />
     <script defer src="./assets/schedules.js"></script>
+    <link rel="stylesheet" href="./assets/experiments.css" />
+    <link rel="stylesheet" href="./assets/packages.css" />
+    <script defer src="./assets/experiments.js"></script>
+    <script defer src="./assets/packages.js"></script>
     <script defer src="./assets/overview.js"></script>
     <script defer src="./assets/studio.js"></script>
   </head>
@@ -146,11 +150,27 @@
           <button data-view="workflows" class="nav-link">
             <svg class="icon" aria-hidden="true"><use href="#i-workflows"></use></svg>Workflows
           </button>
+          <button data-view="agents" class="nav-link">
+            <svg class="icon" aria-hidden="true"><use href="#i-agents"></use></svg>Agent directory
+          </button>
           <button data-view="tests" class="nav-link">
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
               <path d="M8 3h8m-6 0v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8" /></svg
             >Test lab
           </button>
+          <button data-view="experiments" class="nav-link">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 5h16M4 19h16M8 5v6l-4 8m12-14v6l4 8M12 5v14M6 14h6m0-4h4" /></svg
+            >Experiments
+          </button>
+          <button data-view="packages" class="nav-link">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m12 3 9 5v9l-9 5-9-5V8l9-5ZM3 8l9 5 9-5m-9 5v9M7.5 5.5l9 5V14" /></svg
+            >Packages
+          </button>
+        </nav>
+        <p class="group-label resources">Execution</p>
+        <nav aria-label="Execution">
           <button data-view="batches" class="nav-link">
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
               <path d="m12 3 10 5-10 5-10-5zM2 12l10 5 10-5M2 16l10 5 10-5" /></svg
@@ -184,9 +204,6 @@
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
               <path d="M4 19v-8m5 8V4m6 15V8m5 11v-6" /></svg
             >Insights
-          </button>
-          <button data-view="agents" class="nav-link">
-            <svg class="icon" aria-hidden="true"><use href="#i-agents"></use></svg>Agent directory
           </button>
         </nav>
         <p class="group-label resources">Release desk</p>
@@ -243,8 +260,14 @@
             aria-expanded="false"
           >
             <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg></button
-          ><span class="crumb-icon"
-            ><svg class="icon" aria-hidden="true"><use href="#i-workspace"></use></svg></span
+          ><button
+            id="rail-toggle"
+            class="crumb-icon"
+            type="button"
+            aria-controls="sidebar"
+            aria-label="Collapse sidebar"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-workspace"></use></svg></button
           ><span>Workspace</span><span class="slash" aria-hidden="true">/</span
           ><strong data-current-view>Command center</strong>
         </div>
@@ -280,6 +303,8 @@
         <div id="studio-notice" role="status" hidden></div>
         <noscript>Enable JavaScript to use the workflow studio.</noscript>
         <section data-panel="home" aria-label="Workspace overview" hidden></section>
+        <section data-panel="experiments" aria-label="Workflow experiments" hidden></section>
+        <section data-panel="packages" aria-label="Workflow packages" hidden></section>
         <section data-panel="batches" aria-label="Batch runs" hidden></section>
         <section data-panel="deployments" aria-label="Workflow deployments" hidden></section>
         <section data-panel="schedules" aria-label="Workflow schedules" hidden></section>

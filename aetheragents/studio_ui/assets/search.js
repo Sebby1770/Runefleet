@@ -85,10 +85,11 @@
     input.focus();
     render();
     try {
-      const [reviews, health, schedules] = await Promise.allSettled([
+      const [reviews, health, schedules, experiments] = await Promise.allSettled([
         window.ReviewDesk.reviews(current.signal),
         source.api("health", { signal: current.signal }),
         source.api("schedules", { signal: current.signal }),
+        source.api("experiments", { signal: current.signal }),
       ]);
       if (current !== session || !dialog.open) return;
       for (const d of health.value?.endpoints || []) {
@@ -122,6 +123,22 @@
           open: () => source.selectView("schedules/" + s.id),
         });
       }
+      for (const item of experiments.value?.experiments || []) {
+        items.push({
+          kind: "Experiment",
+          title: item.name,
+          hint:
+            item.workflow_name +
+            " · v" +
+            item.baseline_version +
+            " → v" +
+            item.candidate_version +
+            " · " +
+            item.verdict,
+          keywords: item.suite_name + " " + item.status + " " + item.id,
+          open: () => source.selectView("experiments/" + item.id),
+        });
+      }
       for (const r of reviews.value || []) {
         items.push({
           kind: "Release",
@@ -144,7 +161,7 @@
           open: () => source.selectView("review/" + r.id + "/evidence"),
         });
       }
-      info = [reviews, health, schedules].some((r) => r.status === "rejected")
+      info = [reviews, health, schedules, experiments].some((r) => r.status === "rejected")
         ? "Some results unavailable"
         : "";
     } catch (error) {

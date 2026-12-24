@@ -1,0 +1,114 @@
+{
+  "format": "runefleet.workflow/v1",
+  "engine": "transforms-v1",
+  "definition": {
+    "name": "Editorial brief",
+    "description": "Merge duplicate paragraphs, select up to three key sentences and measure the resulting copy.",
+    "prompt": "The city opened a river trail on Friday.\n\nThe city opened a river trail on Friday.\n\nThe trail connects two neighborhoods along the river. Local schools planned a walk. River trail access will expand in June.",
+    "nodes": [
+      {
+        "id": "sources",
+        "name": "Source excerpts",
+        "operation": "combine",
+        "description": "",
+        "depends_on": []
+      },
+      {
+        "id": "copy",
+        "name": "Draft copy",
+        "operation": "brief",
+        "description": "",
+        "depends_on": [
+          "sources"
+        ]
+      },
+      {
+        "id": "length",
+        "name": "Copy length",
+        "operation": "stats",
+        "description": "",
+        "depends_on": [
+          "copy"
+        ]
+      },
+      {
+        "id": "proof",
+        "name": "Editor proof",
+        "operation": "combine",
+        "description": "Check names, dates and original sources before publication.",
+        "depends_on": [
+          "copy",
+          "length"
+        ]
+      }
+    ]
+  },
+  "suite": {
+    "name": "Copy checks",
+    "cases": [
+      {
+        "name": "Remove repeated paragraphs",
+        "prompt": "Library hours will expand.\n\nLibrary hours will expand.\n\nThe library opens at nine.",
+        "checks": [
+          {
+            "node": "sources",
+            "kind": "equals",
+            "value": "Library hours will expand.\n\nThe library opens at nine."
+          },
+          {
+            "node": "copy",
+            "kind": "equals",
+            "value": "Library hours will expand.\nThe library opens at nine."
+          }
+        ]
+      },
+      {
+        "name": "Keep the key points in order",
+        "prompt": "River levels rose. Rain stopped. River bridges reopened. River traffic resumed.",
+        "checks": [
+          {
+            "node": "copy",
+            "kind": "equals",
+            "value": "River levels rose.\nRiver bridges reopened.\nRiver traffic resumed."
+          },
+          {
+            "node": "length",
+            "kind": "contains",
+            "value": "Nonblank lines: 3"
+          },
+          {
+            "node": "proof",
+            "kind": "excludes",
+            "value": "Rain stopped."
+          }
+        ]
+      },
+      {
+        "name": "Check the short caption",
+        "prompt": "Café reopens Friday.",
+        "checks": [
+          {
+            "node": "copy",
+            "kind": "max_length",
+            "value": "24"
+          },
+          {
+            "node": "length",
+            "kind": "contains",
+            "value": "Words: 3"
+          },
+          {
+            "node": "proof",
+            "kind": "contains",
+            "value": "Café reopens Friday."
+          },
+          {
+            "node": "proof",
+            "kind": "contains",
+            "value": "Check names, dates and original sources"
+          }
+        ]
+      }
+    ]
+  }
+}

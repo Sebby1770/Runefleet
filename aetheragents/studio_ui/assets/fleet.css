@@ -1011,3 +1011,229 @@
     padding: 5px 8px;
   }
 }
+
+/* A keyboard-accessible desktop rail leaves the full mobile drawer intact. */
+#rail-toggle {
+  padding: 6px;
+  margin-left: -6px;
+  color: var(--muted);
+  border-radius: 7px;
+}
+#rail-toggle .icon {
+  width: 18px;
+  height: 18px;
+}
+#rail-toggle:hover {
+  background: var(--pale);
+  color: var(--violet-dark);
+}
+.sidebar {
+  overflow: hidden;
+}
+.sidebar-nav {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-bottom: 12px;
+}
+.sidebar .nav-link {
+  min-height: 34px;
+  padding-block: 6px;
+  margin-block: 1px;
+}
+.group-label.resources {
+  margin-top: 16px;
+}
+.sidebar .group-label {
+  margin-bottom: 6px;
+}
+.side-foot {
+  padding-block: 14px;
+  flex: none;
+}
+@media (max-height: 970px) {
+  .sidebar .nav-link {
+    min-height: 30px;
+    padding-block: 5px;
+  }
+  .group-label.resources {
+    margin-top: 10px;
+  }
+  .brand {
+    height: 60px;
+  }
+  .sidebar .group-label {
+    margin-bottom: 3px;
+  }
+  .side-foot {
+    padding-block: 10px;
+  }
+}
+@media (min-width: 851px) {
+  .compact-nav {
+    --side: 68px;
+  }
+  .compact-nav .sidebar-nav {
+    padding-inline: 10px;
+  }
+  .compact-nav .sidebar .nav-link {
+    font-size: 0;
+    justify-content: center;
+    gap: 0;
+    position: relative;
+  }
+  .compact-nav .nav-link .icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  .compact-nav .brand {
+    padding: 0;
+    justify-content: center;
+  }
+  .compact-nav .brand strong,
+  .compact-nav .group-label,
+  .compact-nav .side-foot > div {
+    display: none;
+  }
+  .compact-nav .sidebar nav + .group-label + nav {
+    border-top: 1px solid #ffffff20;
+    padding-top: 7px;
+    margin-top: 7px;
+  }
+  .compact-nav .side-foot {
+    margin: 0;
+    justify-content: center;
+  }
+  .compact-nav #pending-count {
+    position: absolute;
+    top: 3px;
+    right: 5px;
+    font-size: 0;
+    height: 7px;
+    width: 7px;
+    padding: 0;
+    background: #9e8bff;
+  }
+}
+.rf-activity-column {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.rf-lab:empty {
+  display: none;
+}
+.rf-lab .rf-title {
+  margin: 0 0 10px;
+}
+.rf-trial {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1vw, 18px);
+  width: 100%;
+  text-align: left;
+  padding: 14px 0;
+}
+.rf-trial + .rf-trial {
+  border-top: 1px solid #ecebf5;
+}
+.rf-trial:last-child {
+  padding-bottom: 4px;
+}
+.rf-trial-title {
+  min-width: 0;
+  flex: 1;
+}
+.rf-trial-title strong {
+  font-size: 0.925rem;
+  font-weight: 650;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.rf-trial-title small {
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.rf-trial > .icon {
+  color: var(--muted);
+  flex: none;
+  width: 16px;
+}
+.rf-trial:hover strong {
+  color: var(--violet-dark);
+}
+.rf-scores {
+  width: 37%;
+  display: grid;
+  gap: 3px;
+}
+.rf-score {
+  display: grid;
+  grid-template-columns: 30px 1fr 45px;
+  align-items: center;
+  gap: 5px;
+}
+.rf-score strong {
+  font-size: 0.76rem;
+  text-align: right;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.rf-score small {
+  font: 600 0.72rem var(--mono);
+}
+.rf-track {
+  background: #f0eff7;
+  border-radius: 8px;
+  display: block;
+  height: 7px;
+}
+.rf-track i {
+  display: block;
+  height: 100%;
+  background: #9b87ec;
+  border-radius: 8px;
+}
+.rf-candidate i {
+  background: #34b699;
+}
+.rf-result {
+  background: #f0eff9;
+  color: #564895;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  border-radius: 18px;
+  padding: 4px 12px;
+  min-width: 68px;
+  text-align: center;
+  font-weight: 670;
+  text-transform: capitalize;
+}
+.rf-result-pass {
+  background: #e2f8f1;
+  color: #176c56;
+}
+.rf-result-hold {
+  background: #fff0e5;
+  color: #a14215;
+}
+@media (max-width: 1160px) and (min-width: 961px),
+  (max-width: 850px) and (min-width: 731px),
+  (max-width: 580px) {
+  .rf-trial {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 15px;
+    gap: 10px;
+  }
+  .rf-scores {
+    grid-row: 2;
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .rf-score {
+    grid-template-columns: auto minmax(0, 1fr) 46px;
+    gap: 10px;
+  }
+}

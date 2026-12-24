@@ -77,6 +77,7 @@
     operations.setAttribute("aria-label", "Endpoint checks and schedules");
     const notice = el("div", "rf-notice");
     const recent = el("section", "rf-card rf-activity");
+    const trials = el("section", "rf-card rf-lab");
     const guide = el("section", "rf-card rf-guide");
     const warning = el("p", "rf-alert");
     warning.setAttribute("role", "status");
@@ -211,6 +212,20 @@
                     : "deployments",
                 ),
             ),
+        ...(flow.id && flow.version > 1 && host.canOperate()
+          ? [
+              step("Run an experiment", "Test two versions on identical inputs", "experiment", () =>
+                go("experiments/new/" + flow.id),
+              ),
+            ]
+          : []),
+        flow.id
+          ? step("Review package", "Compare versions and export tests", "package", () =>
+              go("packages/" + flow.id),
+            )
+          : step("Explore starter packages", "Try a workflow with built-in tests", "package", () =>
+              go("packages/import"),
+            ),
         step(
           "Process a dataset",
           batches?.batches?.length
@@ -223,6 +238,52 @@
           () => go(!batches?.batches?.length && host.canOperate() ? batchPath() : "batches"),
         ),
       );
+    }
+
+    function drawExperiments(items) {
+      trials.replaceChildren();
+      if (!items?.length) return;
+      const heading = el(
+        "header",
+        "rf-title",
+        el("h2", "", "Latest experiments"),
+        button("View all experiments", () => go("experiments"), "rf-link", "arrow"),
+      );
+      const chart = (version, side, value) => {
+        const fill = el("i");
+        fill.style.width = (value ?? 0) + "%";
+        return el(
+          "span",
+          "rf-score rf-" + side,
+          el("small", "", "v" + version),
+          el("span", "rf-track", fill),
+          el("strong", "", value == null ? "—" : Number(value.toFixed(1)) + "%"),
+        );
+      };
+      const rows = el("div", "rf-lab-rows");
+      for (const job of items.slice(0, 3)) {
+        const text =
+          job.status === "completed" ? (job.verdict === "pass" ? "Passed" : "Hold") : job.status;
+        const row = button(job.name, () => go("experiments/" + job.id), "rf-trial");
+        row.replaceChildren(
+          el(
+            "span",
+            "rf-trial-title",
+            el("strong", "", job.name),
+            el("small", "", job.workflow_name + " · " + job.finished + "/" + job.total + " runs"),
+          ),
+          el(
+            "span",
+            "rf-scores",
+            chart(job.baseline_version, "baseline", job.baseline.pass_pct),
+            chart(job.candidate_version, "candidate", job.candidate.pass_pct),
+          ),
+          el("span", "rf-result rf-result-" + job.verdict, text),
+          icon("right"),
+        );
+        rows.append(row);
+      }
+      trials.append(heading, rows);
     }
 
     function drawStats() {
@@ -472,6 +533,7 @@
         "batches",
         "health",
         "schedules",
+        "experiments",
       ];
       const data = await Promise.allSettled(endpoints.map((path) => host.api(path)));
       if (id !== generation) return;
@@ -482,6 +544,7 @@
       warning.textContent = failed ? "Some data is unavailable. " + failed.reason.message : "";
       drawStats();
       drawOperations(data[4].value, data[5].value);
+      drawExperiments(data[6].value?.experiments);
       drawGuide();
       drawRecent();
       if (label)
@@ -505,6 +568,7 @@
             document.hidden ||
             document.querySelector("dialog[open]") ||
             operations.contains(document.activeElement) ||
+            trials.contains(document.activeElement) ||
             guide.contains(document.activeElement) ||
             notice.contains(document.activeElement)
           )
@@ -528,7 +592,7 @@
         hero,
         stats,
         operations,
-        el("div", "rf-split", recent, guide),
+        el("div", "rf-split", el("div", "rf-activity-column", trials, recent), guide),
       );
       choose(flows.find((f) => (f.blueprint_id || f.name) === selected) || flows[0]);
       load();

@@ -105,6 +105,15 @@ def _find_suite(
 
 
 def _publish(settings: StudioSettings, person: Identity, request: SaveSuite) -> dict:
+    with settings.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        return _publish_in(db, settings, person, request)
+
+
+def _publish_in(
+    db: sqlite3.Connection, settings: StudioSettings, person: Identity, request: SaveSuite
+) -> dict:
+    """Publish in the caller's write transaction, shared with package import."""
     definition = Suite(name=request.name, cases=request.cases)
     values = [definition.name]
     for case in definition.cases:
@@ -117,35 +126,33 @@ def _publish(settings: StudioSettings, person: Identity, request: SaveSuite) -> 
     scope = person.workspace
     key = request.suite_id or uuid4().hex
     version = request.base_version + 1
-    with settings.connect() as db:
-        db.execute("BEGIN IMMEDIATE")
-        if not db.execute(
-            "SELECT 1 FROM studio_blueprints WHERE workspace=? AND blueprint_id=? LIMIT 1",
-            (scope, request.blueprint_id),
-        ).fetchone():
-            raise HTTPException(404, "Workflow unavailable.")
-        if request.suite_id:
-            current = _find_suite(db, scope, key)
-            if current["blueprint_id"] != request.blueprint_id:
-                raise HTTPException(409, "This suite belongs to another workflow.")
-            if current["version"] != request.base_version:
-                raise HTTPException(409, "A newer test suite exists. Reopen it before saving.")
-        db.execute(
-            """INSERT INTO studio_test_suites
-               (workspace,id,version,blueprint_id,author,created,definition)
-               VALUES (?,?,?,?,?,?,?)""",
-            (
-                scope,
-                key,
-                version,
-                request.blueprint_id,
-                person.user,
-                time.time(),
-                definition.model_dump_json(),
-            ),
-        )
-        settings.audit(db, person, "test_suite.published", f"{key}-v{version}")
-        return _suite(_find_suite(db, scope, key))
+    if not db.execute(
+        "SELECT 1 FROM studio_blueprints WHERE workspace=? AND blueprint_id=? LIMIT 1",
+        (scope, request.blueprint_id),
+    ).fetchone():
+        raise HTTPException(404, "Workflow unavailable.")
+    if request.suite_id:
+        current = _find_suite(db, scope, key)
+        if current["blueprint_id"] != request.blueprint_id:
+            raise HTTPException(409, "This suite belongs to another workflow.")
+        if current["version"] != request.base_version:
+            raise HTTPException(409, "A newer test suite exists. Reopen it before saving.")
+    db.execute(
+        """INSERT INTO studio_test_suites
+           (workspace,id,version,blueprint_id,author,created,definition)
+           VALUES (?,?,?,?,?,?,?)""",
+        (
+            scope,
+            key,
+            version,
+            request.blueprint_id,
+            person.user,
+            time.time(),
+            definition.model_dump_json(),
+        ),
+    )
+    settings.audit(db, person, "test_suite.published", f"{key}-v{version}")
+    return _suite(_find_suite(db, scope, key))
 
 
 def _find_report(
@@ -226,105 +233,116 @@ def _detail(
 def _report(
     settings: StudioSettings, person: Identity, request: GradeRequest, cutoff: float
 ) -> dict:
+    with settings.connect() as db:
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("BEGIN IMMEDIATE")
+        return _report_in(db, settings, person, request, cutoff)
+
+
+def _report_in(
+    db: sqlite3.Connection,
+    settings: StudioSettings,
+    person: Identity,
+    request: GradeRequest,
+    cutoff: float,
+) -> dict:
+    """Grade and persist a report in the caller's write transaction."""
     scope = person.workspace
     if not settings.workflow_allowed(scope, request.workflow_id):
         raise HTTPException(404, "Workflow unavailable.")
     signature = digest([scope, person.user, request.model_dump()])
-    with settings.connect() as db:
-        db.execute("PRAGMA foreign_keys=ON")
-        db.execute("BEGIN IMMEDIATE")
-        prior = db.execute(
-            "SELECT r.* " + _VISIBLE + " AND r.signature=?", (scope, cutoff, signature)
+    prior = db.execute(
+        "SELECT r.* " + _VISIBLE + " AND r.signature=?", (scope, cutoff, signature)
+    ).fetchone()
+    if prior:
+        return _detail(db, prior, settings, cutoff)
+
+    row = _find_suite(db, scope, request.suite_id, request.suite_version)
+    suite = Suite.model_validate_json(row["definition"])
+    workflow = db.execute(
+        """SELECT version FROM studio_blueprints
+           WHERE workspace=? AND blueprint_id=? AND workflow_id=?""",
+        (scope, row["blueprint_id"], request.workflow_id),
+    ).fetchone()
+    if not workflow:
+        raise HTTPException(404, "Workflow version unavailable for this suite.")
+    if len(suite.cases) != len(request.run_ids):
+        raise HTTPException(422, "Supply one run per case in suite order.")
+
+    baseline = None
+    if request.baseline_id:
+        reference = _find_report(db, settings, scope, request.baseline_id, cutoff)
+        if (reference["suite_id"], reference["suite_version"]) != (
+            request.suite_id,
+            request.suite_version,
+        ):
+            raise HTTPException(409, "Use a baseline from this exact suite version.")
+        baseline = [case["passed"] for case in json.loads(reference["verdicts"])]
+
+    runs = []
+    for index, (case, key) in enumerate(zip(suite.cases, request.run_ids, strict=True), 1):
+        run = db.execute(
+            """SELECT * FROM workflow_runs WHERE workspace=? AND id=? AND workflow_id=?
+               AND (finished IS NULL OR finished>=?)""",
+            (scope, key, request.workflow_id, cutoff),
         ).fetchone()
-        if prior:
-            return _detail(db, prior, settings, cutoff)
+        if not run:
+            raise HTTPException(404, f"Run unavailable for case {index} on this version.")
+        if run["status"] not in ("completed", "failed"):
+            raise HTTPException(409, f"Case {index} requires a completed or failed run.")
+        state = json.loads(run["snapshot"])
+        # A redacted prompt can look identical to a literal "[redacted]" case.
+        # Require the original request and the effective prompt to match.
+        expected = digest([state["actor"], request.workflow_id, case.prompt])
+        if run["digest"] != expected or state["prompt"] != case.prompt:
+            raise HTTPException(409, f"The run prompt does not match case {index}.")
+        runs.append(_observed(state))
 
-        row = _find_suite(db, scope, request.suite_id, request.suite_version)
-        suite = Suite.model_validate_json(row["definition"])
-        workflow = db.execute(
-            """SELECT version FROM studio_blueprints
-               WHERE workspace=? AND blueprint_id=? AND workflow_id=?""",
-            (scope, row["blueprint_id"], request.workflow_id),
-        ).fetchone()
-        if not workflow:
-            raise HTTPException(404, "Workflow version unavailable for this suite.")
-        if len(suite.cases) != len(request.run_ids):
-            raise HTTPException(422, "Supply one run per case in suite order.")
-
-        baseline = None
-        if request.baseline_id:
-            reference = _find_report(db, settings, scope, request.baseline_id, cutoff)
-            if (reference["suite_id"], reference["suite_version"]) != (
-                request.suite_id,
-                request.suite_version,
-            ):
-                raise HTTPException(409, "Use a baseline from this exact suite version.")
-            baseline = [case["passed"] for case in json.loads(reference["verdicts"])]
-
-        runs = []
-        for index, (case, key) in enumerate(zip(suite.cases, request.run_ids, strict=True), 1):
-            run = db.execute(
-                """SELECT * FROM workflow_runs WHERE workspace=? AND id=? AND workflow_id=?
-                   AND (finished IS NULL OR finished>=?)""",
-                (scope, key, request.workflow_id, cutoff),
-            ).fetchone()
-            if not run:
-                raise HTTPException(404, f"Run unavailable for case {index} on this version.")
-            if run["status"] not in ("completed", "failed"):
-                raise HTTPException(409, f"Case {index} requires a completed or failed run.")
-            state = json.loads(run["snapshot"])
-            # A redacted prompt can look identical to a literal "[redacted]" case.
-            # Require the original request and the effective prompt to match.
-            expected = digest([state["actor"], request.workflow_id, case.prompt])
-            if run["digest"] != expected or state["prompt"] != case.prompt:
-                raise HTTPException(409, f"The run prompt does not match case {index}.")
-            runs.append(_observed(state))
-
-        scores = _grade(suite, runs, baseline)
-        cases = scores.pop("cases")
-        summary = {
-            "id": uuid4().hex,
-            "suite_id": row["id"],
-            "suite_version": row["version"],
-            "workflow_id": request.workflow_id,
-            "workflow_version": workflow["version"],
-            "author": person.user,
-            "created": time.time(),
-            "baseline_id": request.baseline_id,
-            **scores,
+    scores = _grade(suite, runs, baseline)
+    cases = scores.pop("cases")
+    summary = {
+        "id": uuid4().hex,
+        "suite_id": row["id"],
+        "suite_version": row["version"],
+        "workflow_id": request.workflow_id,
+        "workflow_version": workflow["version"],
+        "author": person.user,
+        "created": time.time(),
+        "baseline_id": request.baseline_id,
+        **scores,
+    }
+    verdicts = [
+        {
+            "run_id": c["run_id"],
+            "status": c["status"],
+            "change": c["change"],
+            "passed": c["passed"],
+            "checks": [{"passed": ck["passed"], "reason": ck["reason"]} for ck in c["checks"]],
         }
-        verdicts = [
-            {
-                "run_id": c["run_id"],
-                "status": c["status"],
-                "change": c["change"],
-                "passed": c["passed"],
-                "checks": [{"passed": ck["passed"], "reason": ck["reason"]} for ck in c["checks"]],
-            }
-            for c in cases
-        ]
-        db.execute(
-            """INSERT INTO studio_test_reports
-               (id,workspace,suite_id,suite_version,workflow_id,created,summary,verdicts,signature)
-               VALUES (?,?,?,?,?,?,?,?,?)""",
-            (
-                summary["id"],
-                scope,
-                row["id"],
-                row["version"],
-                request.workflow_id,
-                summary["created"],
-                json.dumps(summary),
-                json.dumps(verdicts),
-                signature,
-            ),
-        )
-        db.executemany(
-            "INSERT INTO studio_test_evidence(report_id,run_id,position) VALUES(?,?,?)",
-            [(summary["id"], run_id, i) for i, run_id in enumerate(request.run_ids)],
-        )
-        settings.audit(db, person, "test_report.graded", summary["id"])
-        return {**summary, "baseline_available": baseline is not None, "cases": cases}
+        for c in cases
+    ]
+    db.execute(
+        """INSERT INTO studio_test_reports
+           (id,workspace,suite_id,suite_version,workflow_id,created,summary,verdicts,signature)
+           VALUES (?,?,?,?,?,?,?,?,?)""",
+        (
+            summary["id"],
+            scope,
+            row["id"],
+            row["version"],
+            request.workflow_id,
+            summary["created"],
+            json.dumps(summary),
+            json.dumps(verdicts),
+            signature,
+        ),
+    )
+    db.executemany(
+        "INSERT INTO studio_test_evidence(report_id,run_id,position) VALUES(?,?,?)",
+        [(summary["id"], run_id, i) for i, run_id in enumerate(request.run_ids)],
+    )
+    settings.audit(db, person, "test_report.graded", summary["id"])
+    return {**summary, "baseline_available": baseline is not None, "cases": cases}
 
 
 def mount_test_lab(app: Any, settings: StudioSettings, authorize: Callable) -> None:

@@ -7,15 +7,19 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Runefleet brings a Python SDK and a visual workflow editor into one local
-workspace. Trace a surprising output back to its agent, turn that input into
-a regression test, and change the workflow behind a stable URL. Schedule
-recurring runs and catch missing content, slow responses or cost overruns
-even when every agent finishes successfully. The SDK core
-requires only Pydantic. Studio, model providers and telemetry are optional.
+workspace. Trace a surprising output back to its agent and turn the input
+into a regression test. Compare two versions on the same cases, then ship
+the one you trust behind a stable URL. Schedule recurring runs and catch
+missing content, slow responses or cost overruns even when every agent
+finishes successfully.
+
+The core SDK requires only Pydantic. You can review workflow packages and
+test built-in operations offline. Studio, model providers and telemetry are
+optional.
 
 ![Runefleet command center with a five-agent workflow, recent runs and a tested endpoint](docs/images/command-center.png)
 
-[Mobile preview](docs/images/command-center-mobile.png) · [Monitoring](docs/monitoring.md) · [Schedules](docs/schedules.md) · [Python SDK](#python-sdk) · [HTTP client](docs/client.md) · [Upgrading from AetherAgents](docs/migration.md)
+[Mobile preview](docs/images/command-center-mobile.png) · [Experiments](docs/experiments.md) · [Packages](docs/packages.md) · [Monitoring](docs/monitoring.md) · [Schedules](docs/schedules.md) · [Python SDK](#python-sdk) · [HTTP client](docs/client.md) · [Upgrading from AetherAgents](docs/migration.md)
 
 ## Try Runefleet Studio
 
@@ -34,9 +38,34 @@ runefleet demo --port 8000
 On Windows, activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell.
 If port 8000 is busy, run `runefleet demo` and open the address it prints.
 
+### Did the new version fix the problem?
+
+Open [Experiments](http://127.0.0.1:8000/studio/#experiments) and select
+**Restore action items**. The demo ran three cases twice on each version.
+Version 2 passed **4 of 6** trials. Version 3 passed **6 of 6**.
+
+1. Select **Improved** and open **Remove duplicates**. Compare the checklist
+   with the repeated instruction. Switch to **Trial 2** to verify the fix again.
+2. Choose **Open packages**. Select **Action list** in the map to inspect
+   the changed operation. **Download package** saves the workflow and tests
+   together so you can review them in Git or run them on another machine.
+3. Back in the experiment, choose **Download brief** for a printable summary.
+   Creating a test report lets you review the candidate for deployment.
+   Only an explicit promotion changes the live endpoint.
+
+![Paired experiment showing four passing baseline trials, six passing candidate trials and the change for each case](docs/images/experiments.png)
+
+Try a [starter package](docs/packages.md#start-with-an-offline-example) from
+the repository root. This command checks a support handoff without starting
+Studio or calling a model.
+
+```sh
+runefleet package test runefleet/starters/support-handoff.runefleet.json
+```
+
 ### Investigate a problem in the demo
 
-1. Open [Command center](http://127.0.0.1:8000/studio/). All 22 runs
+1. Open [Command center](http://127.0.0.1:8000/studio/). All 40 runs
    completed. Only 11 of the 13 requests to `weekly-digest` passed its checks.
 2. Select **1 unresolved incident**. Two meeting digests omitted the required
    topic “pilot”. Choose **Compare with passing run** to see what changed,

@@ -7,7 +7,6 @@ import hmac
 import inspect
 import json
 import math
-import re
 import shutil
 import sqlite3
 import tempfile
@@ -22,6 +21,8 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.requests import Request
 from starlette.responses import Response
+
+from ._sensitive import SECRET
 
 Role = Literal["viewer", "operator", "approver", "admin"]
 
@@ -42,15 +43,6 @@ def _temporary_db() -> Path:
     directory = Path(tempfile.mkdtemp(prefix="runefleet-studio-"))
     atexit.register(shutil.rmtree, directory, ignore_errors=True)
     return directory / "studio.sqlite3"
-
-
-_SECRET = re.compile(
-    r"(?ix)\b(?:"
-    r"(?:api[_-]?key|password|secret|access[_-]?token|authorization)"
-    r"""['"]?\s*[:=]\s*(?:"(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|"""
-    r"""(?:bearer|basic)\s+[^\s,'"}]+|[^\s,'"}]+)"""
-    r"""|(?:bearer|basic)\s+[^\s,'"}]+|(?:sk-|ghp_|github_pat_)[\w-]{8,})"""
-)
 
 
 @dataclass
@@ -178,7 +170,7 @@ class StudioSettings:
         for secret in self.redactions:
             if secret:
                 text = text.replace(secret, "[redacted]")
-        return _SECRET.sub("[redacted]", text)
+        return SECRET.sub("[redacted]", text)
 
 
 def authorizer(settings: StudioSettings, host_auth: Callable) -> Callable:

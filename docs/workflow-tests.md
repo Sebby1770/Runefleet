@@ -2,6 +2,11 @@
 
 Before editing a workflow, capture an example of the behavior that should stay the same. Run those same checks against another version and inspect the first result that changed.
 
+Use [Experiments](experiments.md) to test two saved versions together,
+repeat each case and check cost or latency. [Packages](packages.md) can
+carry the workflow and suite to another workspace. The receiving workspace
+runs its own tests before promotion.
+
 ## Reproduce a regression locally
 
 1. Start [Studio](workflow-builder.md#try-a-change). In **Builder**, open the **Meeting digest** starter. Choose **Test workflow** and **Save & open tests**.

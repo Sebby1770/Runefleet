@@ -10,6 +10,11 @@
   const promptLimit = 4000;
   const views = {
     home: ["Command center", "Launch workflows and follow workspace activity."],
+    experiments: [
+      "Experiments",
+      "Compare workflow versions on identical inputs and review their results.",
+    ],
+    packages: ["Packages", "Compare versions, transfer workflows and run their tests offline."],
     batches: ["Batches", "Run one workflow across a dataset."],
     deployments: ["Deployments", "Serve a tested version at a stable endpoint."],
     schedules: ["Schedules", "Plan and track recurring endpoint requests."],
@@ -135,6 +140,7 @@
     builder = window.StudioBuilder.create({
       profiles,
       profileError,
+      selectView,
       test: (entry) => selectView("tests/" + entry.id),
       canOperate,
       busy: () => Boolean(active || submitting),
@@ -188,6 +194,14 @@
       deployments: window.StudioDeployments.create(host),
       schedules: window.StudioSchedules.create(host),
       monitoring: window.StudioMonitoring.create(host),
+      experiments: window.StudioExperiments.create(host),
+      packages: window.StudioPackages.create({
+        ...host,
+        edit(entry) {
+          selectView("builder");
+          builder.open(entry);
+        },
+      }),
       home: window.FleetOverview.create({
         ...host,
         starters: window.StudioBuilder.templates,
@@ -208,6 +222,7 @@
     };
     showPanel(location.hash.slice(1));
     testing = window.WorkflowTests.create({
+      selectView,
       deploy: (report) => selectView("deployments/promote/" + report.id),
       library,
       canOperate,
@@ -412,6 +427,8 @@
       "home",
       "batches",
       "deployments",
+      "experiments",
+      "packages",
       "monitoring",
       "schedules",
     ].includes(view);
@@ -1419,6 +1436,28 @@
       )
         dialog.close();
     });
+  // Keep the desktop layout preference independent of the mobile drawer.
+  const rail = $("#rail-toggle");
+  const railKey = "runefleet.rail:" + mountPath;
+  function compactNav(compact) {
+    document.body.classList.toggle("compact-nav", compact);
+    rail.setAttribute("aria-expanded", String(!compact));
+    rail.setAttribute("aria-label", compact ? "Expand sidebar" : "Collapse sidebar");
+    rail.title = rail.getAttribute("aria-label");
+  }
+  for (const link of all(".sidebar .nav-link")) link.title = link.textContent.trim();
+  try {
+    compactNav(localStorage.getItem(railKey) === "compact");
+  } catch {
+    compactNav(false);
+  }
+  rail.addEventListener("click", () => {
+    const compact = !document.body.classList.contains("compact-nav");
+    compactNav(compact);
+    try {
+      localStorage.setItem(railKey, compact ? "compact" : "full");
+    } catch {}
+  });
   $("#nav-toggle")?.addEventListener("click", () =>
     toggleNav(!document.body.classList.contains("nav-open")),
   );
