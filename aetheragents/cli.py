@@ -364,8 +364,12 @@ def build_parser(*, prog: str = "aetheragents") -> argparse.ArgumentParser:
     from runefleet.demo import main as launch_demo
     from runefleet.experiment import configure_parser as configure_experiment
     from runefleet.packages import configure_parser as configure_packages
+    from runefleet.rehearsal import configure_parser as configure_rehearsal
     from runefleet.status import configure_status
 
+    configure_rehearsal(
+        sub.add_parser("rehearsal", help="Check a candidate against recorded deployment requests")
+    )
     configure_experiment(
         sub.add_parser("experiment", help="Inspect a paired evaluation and check its verdict")
     )

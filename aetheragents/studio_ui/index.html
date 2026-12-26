@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="./assets/replay.css" />
     <link rel="stylesheet" href="./assets/testing.css" />
     <script defer src="./assets/replay.js"></script>
+    <script defer src="./assets/capture.js"></script>
     <script defer src="./assets/testing.js"></script>
     <link rel="stylesheet" href="./assets/batches.css" />
     <link rel="stylesheet" href="./assets/fleet.css" />
@@ -42,6 +43,8 @@
     <link rel="stylesheet" href="./assets/experiments.css" />
     <link rel="stylesheet" href="./assets/packages.css" />
     <script defer src="./assets/experiments.js"></script>
+    <link rel="stylesheet" href="./assets/rehearsals.css" />
+    <script defer src="./assets/rehearsals.js"></script>
     <script defer src="./assets/packages.js"></script>
     <script defer src="./assets/overview.js"></script>
     <script defer src="./assets/studio.js"></script>
@@ -176,6 +179,12 @@
               <path d="m12 3 10 5-10 5-10-5zM2 12l10 5 10-5M2 16l10 5 10-5" /></svg
             >Batches
           </button>
+          <button data-view="rehearsals" class="nav-link">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 5v14l9-7ZM13 5l9 7-9 7" />
+            </svg>
+            Rehearsals
+          </button>
           <button data-view="deployments" class="nav-link">
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
               <path
@@ -306,6 +315,7 @@
         <section data-panel="experiments" aria-label="Workflow experiments" hidden></section>
         <section data-panel="packages" aria-label="Workflow packages" hidden></section>
         <section data-panel="batches" aria-label="Batch runs" hidden></section>
+        <section data-panel="rehearsals" aria-label="Rehearsals" hidden></section>
         <section data-panel="deployments" aria-label="Workflow deployments" hidden></section>
         <section data-panel="schedules" aria-label="Workflow schedules" hidden></section>
         <section data-panel="monitoring" aria-label="Endpoint monitoring" hidden></section>

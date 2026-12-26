@@ -10,6 +10,7 @@
   const promptLimit = 4000;
   const views = {
     home: ["Command center", "Launch workflows and follow workspace activity."],
+    rehearsals: ["Rehearsals", "Test a candidate with recorded requests from a deployment."],
     experiments: [
       "Experiments",
       "Compare workflow versions on identical inputs and review their results.",
@@ -195,6 +196,7 @@
       schedules: window.StudioSchedules.create(host),
       monitoring: window.StudioMonitoring.create(host),
       experiments: window.StudioExperiments.create(host),
+      rehearsals: window.StudioRehearsals.create(host),
       packages: window.StudioPackages.create({
         ...host,
         edit(entry) {
@@ -428,6 +430,7 @@
       "batches",
       "deployments",
       "experiments",
+      "rehearsals",
       "packages",
       "monitoring",
       "schedules",

@@ -2,6 +2,7 @@
 (() => {
   "use strict";
   const paths = {
+    rehearsal: "M3 5v14l9-7ZM13 5l9 7-9 7",
     experiment: "M4 5h16M4 19h16M8 5v6l-4 8m12-14v6l4 8M12 5v14M6 14h6m0-4h4",
     package: "m12 3 9 5v9l-9 5-9-5V8l9-5ZM3 8l9 5 9-5m-9 5v9M7.5 5.5l9 5V14",
     upload: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",

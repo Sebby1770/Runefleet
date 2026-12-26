@@ -63,6 +63,14 @@ runefleet experiment "$EXPERIMENT_ID" --wait 60 --check --json --html comparison
 A pass returns 0. A held or pending experiment returns 3. Other errors
 mean the result is unavailable. This check leaves endpoint revisions alone.
 
+To check a candidate against recorded traffic, read a submitted
+[rehearsal](rehearsals.md#check-a-result-in-ci). The command exits 3 for a
+held, pending or stale result. It does not start new runs.
+
+```sh
+runefleet rehearsal "$REHEARSAL_ID" --wait 60 --check --json --html rehearsal.html
+```
+
 ## Runefleet Studio
 
 From the source checkout, install the server extra and start the bundled web

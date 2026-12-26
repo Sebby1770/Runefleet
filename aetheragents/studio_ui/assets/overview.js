@@ -77,6 +77,7 @@
     operations.setAttribute("aria-label", "Endpoint checks and schedules");
     const notice = el("div", "rf-notice");
     const recent = el("section", "rf-card rf-activity");
+    const traffic = el("section", "rf-card rf-lab");
     const trials = el("section", "rf-card rf-lab");
     const guide = el("section", "rf-card rf-guide");
     const warning = el("p", "rf-alert");
@@ -238,6 +239,62 @@
           () => go(!batches?.batches?.length && host.canOperate() ? batchPath() : "batches"),
         ),
       );
+    }
+
+    function drawTraffic(jobs) {
+      traffic.replaceChildren();
+      if (!jobs?.length) return;
+      traffic.append(
+        el(
+          "header",
+          "rf-title",
+          el("h2", "", "Traffic rehearsals"),
+          button("View all rehearsals", () => go("rehearsals"), "rf-link", "arrow"),
+        ),
+      );
+      for (const j of jobs.slice(0, 2)) {
+        const label = j.stale
+          ? "Outdated"
+          : j.verdict === "hold"
+            ? "Hold"
+            : j.verdict === "pass"
+              ? "Passed"
+              : "Pending";
+        const result = j.stale ? "pending" : j.verdict;
+        const row = button(j.name, () => go("rehearsals/" + j.id), "rf-traffic");
+        const bar = el("span", "rf-sample");
+        const missing = j.total - j.candidate.passed - j.candidate.breached;
+        for (const [count, kind] of [
+          [j.candidate.passed, "pass"],
+          [j.candidate.breached, "breach"],
+          [missing, "waiting"],
+        ]) {
+          for (let i = 0; i < count; i++) bar.append(el("i", kind));
+        }
+        bar.setAttribute("aria-hidden", "true");
+        const changes = j.regressions
+          ? j.regressions + " regression" + (j.regressions === 1 ? "" : "s")
+          : j.verdict === "pending"
+            ? j.finished + " finished"
+            : j.changed_outputs + " changed output" + (j.changed_outputs === 1 ? "" : "s");
+        row.replaceChildren(
+          el(
+            "span",
+            "rf-trial-title",
+            el("strong", "", j.name),
+            el("small", "", j.endpoint + " · v" + j.candidate_version),
+          ),
+          el(
+            "span",
+            "rf-sample-info",
+            bar,
+            el("small", "", j.candidate.passed + "/" + j.total + " passed · " + changes),
+          ),
+          el("span", "rf-result rf-result-" + result, label),
+          icon("right"),
+        );
+        traffic.append(row);
+      }
     }
 
     function drawExperiments(items) {
@@ -534,6 +591,7 @@
         "health",
         "schedules",
         "experiments",
+        "rehearsals?limit=2",
       ];
       const data = await Promise.allSettled(endpoints.map((path) => host.api(path)));
       if (id !== generation) return;
@@ -545,6 +603,7 @@
       drawStats();
       drawOperations(data[4].value, data[5].value);
       drawExperiments(data[6].value?.experiments);
+      drawTraffic(data[7].value?.rehearsals);
       drawGuide();
       drawRecent();
       if (label)
@@ -592,7 +651,7 @@
         hero,
         stats,
         operations,
-        el("div", "rf-split", el("div", "rf-activity-column", trials, recent), guide),
+        el("div", "rf-split", el("div", "rf-activity-column", traffic, trials, recent), guide),
       );
       choose(flows.find((f) => (f.blueprint_id || f.name) === selected) || flows[0]);
       load();

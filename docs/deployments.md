@@ -49,6 +49,20 @@ A caller that needs a specific reviewed version can add `"expected_revision": 3`
 
 Request keys are scoped to the workspace and endpoint. A retry with the same key, user and prompt returns the original run even after a promotion or pause. A different user or prompt with that key gets HTTP 409. A deleted or expired run returns HTTP 410 and its key stays reserved. Reusing the key avoids duplicate **submissions**. For side effects inside an agent, follow the [worker recovery guidance](durable-runs.md#recovery-and-side-effects).
 
+## Review recorded traffic before promoting
+
+When replacing a version, the promotion form displays the most recent
+[rehearsal](rehearsals.md) for that endpoint and candidate. Choose **View
+rehearsal** to inspect changed outputs or **Rehearse first** to pick recorded
+requests. Starting a rehearsal runs the candidate and may call providers.
+It leaves routing and schedules unchanged.
+
+![The saved tests passed, but a rehearsal caught two regressions](images/promotion.png)
+
+Rehearsals are advisory in Studio. Operators still make the promotion
+decision. The CLI offers a separate [CI check](rehearsals.md#check-a-result-in-ci)
+that fails on missing, incomplete or outdated evidence.
+
 ## Eligibility and access
 
 - An operator or admin can change an endpoint and submit requests. All workspace members can read its history and follow the associated runs. Studio derives the workspace from the authenticated identity.

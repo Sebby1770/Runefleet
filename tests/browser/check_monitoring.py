@@ -52,6 +52,11 @@ def check(page: Page, url: str) -> None:
     row.click()
     expect(panel).to_contain_text("Latency will appear after a request finishes.")
     fits(1440)
+    click("Edit checks")
+    click("Preview impact")
+    expect(dialog.locator(".mn-impact")).to_contain_text("No requests to assess yet")
+    click("Cancel")
+    expect(panel.get_by_role("button", name="Rehearse version")).to_be_visible()
 
     runs = []
     for text in ("Pilot kickoff", "Review onboarding", "Finish pilot"):
@@ -72,6 +77,11 @@ def check(page: Page, url: str) -> None:
     change = page.request.post(policy, data={"base_version": 0, "forbidden_text": "blocked"})
     assert change.status == 201
     dialog.get_by_label("Required text", exact=True).fill("pilot")
+    preview = api + "health/" + name + "/preview"
+    with page.expect_response(preview) as stale:
+        click("Preview impact")
+    assert stale.value.status == 409
+    expect(dialog.get_by_role("alert")).to_contain_text("checks changed")
     with page.expect_response(policy) as conflict:
         click("Save checks")
     assert conflict.value.status == 409
@@ -83,7 +93,31 @@ def check(page: Page, url: str) -> None:
     dialog.get_by_label("Required text", exact=True).fill("pilot")
     dialog.get_by_label("Latency limit (ms)", exact=True).fill("60000")
     dialog.get_by_label("Cost limit (USD)", exact=True).fill("0.01")
-    fits(320)
+    before = page.request.get(api + "health/" + name).json()
+    click("Preview impact")
+    scores = dialog.locator(".mn-impact .mn-score")
+    expect(scores.first).to_contain_text("100%")
+    expect(scores.last).to_contain_text("66.67%")
+    expect(dialog.locator(".mn-difference")).to_contain_text("Required text missing")
+    click("All · 3")
+    expect(dialog.locator(".mn-change")).to_have_count(3)
+    click("New breaches · 1")
+    expect(dialog.locator(".mn-change")).to_contain_text(runs[1][:8])
+    dialog.get_by_role("button", name="Inspect run").click()
+    expect(page.locator("#detail-dialog")).to_contain_text("Review onboarding")
+    page.keyboard.press("Escape")
+    expect(dialog.get_by_label("Required text", exact=True)).to_have_value("pilot")
+    for width in (1440, 860, 845, 390, 320):
+        fits(width)
+    # Edits invalidate the preview. Recheck before saving.
+    dialog.get_by_label("Forbidden text", exact=True).fill("finish")
+    expect(dialog.locator(".mn-impact")).to_have_count(0)
+    dialog.get_by_label("Forbidden text", exact=True).press("Enter")
+    expect(scores.last).to_contain_text("33.33%")
+    after = page.request.get(api + "health/" + name).json()
+    for field in ("policy", "runs", "incident", "history"):
+        assert after[field] == before[field]
+    dialog.get_by_label("Forbidden text", exact=True).fill("blocked")
     click("Save checks")
     expect(panel.locator(".mn-issue")).to_contain_text("Open incident")
     expect(panel.locator(".mn-reasons")).to_contain_text("Required text missing")
@@ -160,7 +194,19 @@ def check(page: Page, url: str) -> None:
     page.goto(link)
     page.reload()
     expect(panel.locator(".mn-evidence")).to_contain_text(runs[2][:8])
-    for label in ("Edit checks", "Create test", "Schedule run"):
+    click("Try checks")
+    expect(dialog.get_by_role("button", name="Save checks")).to_have_count(0)
+    dialog.get_by_label("Required text", exact=True).fill("")
+    dialog.get_by_label("Forbidden text", exact=True).fill("finish")
+    click("Preview impact")
+    click("Cleared · 1")
+    expect(dialog.locator(".mn-difference")).to_contain_text("Currently resolved")
+    expect(dialog.locator(".mn-change")).to_contain_text(runs[1][:8])
+    click("Reset draft")
+    expect(dialog.get_by_label("Required text", exact=True)).to_have_value("pilot")
+    expect(dialog.locator(".mn-impact")).to_have_count(0)
+    click("Close")
+    for label in ("Edit checks", "Create test", "Schedule run", "Rehearse version"):
         expect(panel.get_by_role("button", name=label)).to_have_count(0)
     assert not errors, errors
 

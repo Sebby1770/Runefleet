@@ -63,9 +63,15 @@ def _definition(version: int) -> dict[str, Any]:
             {
                 "id": "digest",
                 "name": "Digest",
-                "operation": "combine",
-                "depends_on": ["summary", "actions", "topics"],
-                "description": "Confirm the deadlines with each owner." if version == 3 else "",
+                "operation": "brief" if version == 4 else "combine",
+                "depends_on": (
+                    ["actions", "summary", "topics"]
+                    if version == 5
+                    else ["summary", "actions", "topics"]
+                ),
+                "description": "Confirm the deadlines with each owner."
+                if version in (3, 5)
+                else "",
             },
         ],
     }
@@ -94,7 +100,7 @@ def _seed(port: int) -> dict[str, str]:
     links = {"Endpoint": "deployments/" + _ENDPOINT}
     revision = 0
     versions: dict[int, str] = {}
-    for version in (1, 2, 3):
+    for version in (1, 2, 3, 4, 5):
         flow = post(
             "blueprints",
             definition=_definition(version),
@@ -128,6 +134,10 @@ def _seed(port: int) -> dict[str, str]:
             raise RuntimeError(f"Unexpected test result for v{version}.")
         if version == 2:
             links["Regression"] = "tests/report/" + report["id"]
+            continue
+        # Two candidates pass the suite. Rehearse both before choosing either one.
+        if version in (4, 5):
+            links[f"v{version} test report"] = "tests/report/" + report["id"]
             continue
         deployment = client.change(
             _ENDPOINT,
@@ -172,7 +182,7 @@ def _seed(port: int) -> dict[str, str]:
     # A workflow can finish successfully and still miss a required topic.
     client.set_policy(_ENDPOINT, base_version=0, required_text="pilot")
     meetings = [
-        "Arun will publish the pilot handbook by Friday.",
+        "Arun will publish the handbook. The handbook needs a new cover. Review the handbook with Arun. Start the pilot.",
         "Review the pilot budget. Luca will confirm the renewal date.",
         "Send the pilot invite to partners. Maya will prepare the agenda.",
         "Check pilot usage after the weekend. Review the rollout plan.",
@@ -181,7 +191,7 @@ def _seed(port: int) -> dict[str, str]:
         "Update pilot documentation and confirm staffing.",
         "Maya will present the pilot results next Wednesday.",
         "Discuss the enterprise launch. Arun will share the adoption report.",
-        "Luca will brief the pilot team on the launch timeline.",
+        "Luca will brief the team on support. The team will share support documentation. Review support pricing. Schedule the pilot.",
     ]
     requests = [
         client.submit(_ENDPOINT, text, request_key=f"meeting-{i}", expected_revision=revision)
@@ -189,6 +199,28 @@ def _seed(port: int) -> dict[str, str]:
     ]
     if any(client.wait_run(job.id).status != "completed" for job in requests):
         raise RuntimeError("Example monitoring requests did not complete.")
+
+    # Hold the eight in-scope requests constant. Two unrelated meetings stay in
+    # Monitoring to illustrate incident triage without skewing the comparison.
+    sample = [run.id for run, text in zip(requests, meetings, strict=True) if "pilot" in text]
+    for version, name in [(4, "Shorter digest"), (5, "Actions first")]:
+        replay = client.submit_rehearsal(
+            _ENDPOINT,
+            versions[version],
+            sample,
+            name=name,
+            expected_revision=revision,
+            policy_version=1,
+            request_key=f"rehearsal-{version}",
+        )
+        result = client.wait_rehearsal(replay.id)
+        if (
+            result.baseline.passed != 8
+            or result.regressions != (2 if version == 4 else 0)
+            or result.passes_check != (version == 5)
+        ):
+            raise RuntimeError(f"Unexpected rehearsal result for v{version}.")
+        links[name] = "rehearsals/" + result.id
 
     daily = client.create_schedule(
         _ENDPOINT,
@@ -269,8 +301,9 @@ def main(args: argparse.Namespace) -> int:
             links = _seed(port)
             app.state.demo_regression = links["Regression"]
             if args.check:
-                print("Demo passed. Three batches, one regression and two successful promotions.")
+                print("Demo passed. Five batches, one regression and two successful promotions.")
                 print("Two experiments held the regression and verified the repair.")
+                print("Rehearsals caught two omissions in v4. Version 5 passed all eight requests.")
                 print("Scheduled briefing completed. Monitoring caught two missing topics.")
                 return 0
             base = f"http://127.0.0.1:{port}/studio/"

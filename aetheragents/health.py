@@ -250,6 +250,86 @@ def _incident(
     }
 
 
+def _sample(
+    db: sqlite3.Connection, settings: StudioSettings, head: sqlite3.Row, version: int, now: float
+) -> sqlite3.Cursor:
+    """Read a bounded sample and one more row to signal a partial history."""
+    scope, name = head["workspace"], head["name"]
+    cutoff = now - settings.retention_days * 86400
+    return db.execute(
+        _RUNS,
+        dict(
+            workspace=scope,
+            name=name,
+            version=version,
+            cutoff=cutoff,
+            sample=_REQUESTS + 1,
+            max_size=_SNAPSHOT_LIMIT,
+        ),
+    )
+
+
+def _draft(
+    db: sqlite3.Connection, settings: StudioSettings, head: sqlite3.Row, body: PolicyChange
+) -> tuple[dict, dict]:
+    if any(settings.redact(v) != v for v in (body.required_text, body.forbidden_text)):
+        raise HTTPException(422, "Remove sensitive text from the policy.")
+    current = _policies(db, head["workspace"], head["name"])[0]
+    if current["version"] != body.base_version:
+        raise HTTPException(409, "The checks changed. Refresh before editing.")
+    return current, body.model_dump(exclude={"base_version"})
+
+
+def _preview(
+    db: sqlite3.Connection,
+    settings: StudioSettings,
+    head: sqlite3.Row,
+    body: PolicyChange,
+    now: float,
+) -> dict:
+    """Compare both rulesets against precisely the same visible request records."""
+    current, draft = _draft(db, settings, head, body)
+    runs: list[dict] = []
+    proposed: list[dict] = []
+    partial = False
+    changes: Counter[str] = Counter()
+    for row in _sample(db, settings, head, current["version"], now):
+        if len(runs) == _REQUESTS:
+            partial = True
+            break
+        before = _request(row, current, now)
+        after = _request(row, draft, now)
+        if before["verdict"] != after["verdict"]:
+            change = "new_breach" if after["verdict"] == "breach" else "cleared"
+        elif before["reasons"] != after["reasons"]:
+            change = "changed_reasons"
+        else:
+            change = "unchanged"
+        changes[change] += 1
+        runs.append(
+            {
+                **before,
+                "change": change,
+                "draft_verdict": after["verdict"],
+                "draft_reasons": after["reasons"],
+            }
+        )
+        proposed.append(after)
+    return {
+        "name": head["name"],
+        "revision": head["revision"],
+        "as_of": now,
+        "base_version": body.base_version,
+        "partial": partial,
+        "current": _stats(runs),
+        "draft": _stats(proposed),
+        "new_breaches": changes["new_breach"],
+        "cleared": changes["cleared"],
+        "changed_reasons": changes["changed_reasons"],
+        "runs": runs,
+    }
+
+
 def _assess(
     db: sqlite3.Connection,
     settings: StudioSettings,
@@ -272,17 +352,7 @@ def _assess(
         }
         for p in policies
     ]
-    rows = db.execute(
-        _RUNS,
-        dict(
-            workspace=scope,
-            name=name,
-            version=policy["version"],
-            cutoff=cutoff,
-            sample=_REQUESTS + 1,
-            max_size=_SNAPSHOT_LIMIT,
-        ),
-    )
+    rows = _sample(db, settings, head, policy["version"], now)
     runs: list[dict] = []
     owner = None
     partial = False
@@ -399,18 +469,20 @@ def mount_health(app: Any, settings: StudioSettings, authorize: Callable) -> Non
             head = _head(db, settings, person.workspace, name)
             return _assess(db, settings, head, time.time(), detail=True)
 
+    @router.post("/health/{name}/preview")
+    def preview(name: _Name, body: PolicyChange, person: Identity = viewer) -> dict:
+        with settings.connect() as db:
+            begin(db, person.workspace)
+            head = _head(db, settings, person.workspace, name)
+            return _preview(db, settings, head, body, time.time())
+
     @router.post("/health/{name}/policy", status_code=201)
     def policy(name: _Name, body: PolicyChange, person: Identity = operator) -> dict:
         scope = person.workspace
-        if any(settings.redact(v) != v for v in (body.required_text, body.forbidden_text)):
-            raise HTTPException(422, "Remove sensitive text before saving the policy.")
         with settings.connect() as db:
             begin(db, scope, write=True)
-            _head(db, settings, scope, name)
-            previous = _policies(db, scope, name)[0]
-            if previous["version"] != body.base_version:
-                raise HTTPException(409, "The checks changed. Refresh before editing.")
-            rules = body.model_dump(exclude={"base_version"})
+            head = _head(db, settings, scope, name)
+            previous, rules = _draft(db, settings, head, body)
             if all(previous[key] == value for key, value in rules.items()):
                 raise HTTPException(409, "Change at least one check before saving.")
             version = body.base_version + 1

@@ -20,6 +20,39 @@ runefleet demo --port 8000
 
 Use a fresh request key when submitting another request to the endpoint. A new breach after resolution starts a new incident. A later passing request alone leaves the existing incident open.
 
+## Preview a policy change
+
+A proposed rule can clear the incident you are investigating while creating
+new breaches elsewhere. Check both effects on the same recorded requests.
+
+1. Start a fresh demo and open [Monitoring → weekly-digest](http://127.0.0.1:8000/studio/#monitoring/weekly-digest).
+   Choose **Edit checks**. Viewers can use **Try checks**.
+2. Clear `pilot` from **Required text**. Enter `review` in **Forbidden text**
+   and select **Preview impact**. Pressing Enter in a field also previews the draft.
+3. The draft clears both existing breaches and flags eight requests that
+   passed before. Five of 13 would pass. Choose **New breaches** or **Cleared**,
+   expand a request, then select **Inspect run** to check the recorded output.
+   Return to the draft by closing the run details.
+4. Use **Reset draft** to restore the values from when you opened the editor.
+   Close without saving to keep the original policy and incident.
+
+![Preview of proposed checks with eight new breaches and two cleared requests](images/policy-preview.png)
+
+The bands show how many requests move between passing and breaching.
+**Reasons changed** counts requests that breach both policies but fail
+different checks. The inspector lists both sets of reasons. Active and
+cancelled requests appear under **All** and stay outside both pass rates.
+
+Preview uses a single snapshot of retained results. It does not start agents,
+store the draft or change incident decisions. Editing any field clears the
+previous comparison. Only an operator or admin can **Save checks**, which
+starts a fresh triage history and evaluates the requests available at that
+time. If a teammate saves a different version, refresh before editing again.
+
+To test a different version of the workflow itself, an operator can choose
+**Rehearse version** and select requests for a [rehearsal](rehearsals.md).
+That operation executes the candidate and can call providers or tools.
+
 ## How checks work
 
 The policy belongs to an endpoint and survives promotion, rollback and pause. Version 0 checks for execution failures and blank final outputs. Each save replaces all optional rules, increments the policy version and starts a fresh triage history for that version. Every execution failure counts as a breach.
@@ -54,6 +87,7 @@ Paths below are relative to `/studio/api`. All monitoring timestamps use Unix se
 | `GET /status-report` | JSON with an `html` field containing a rendered copy of the same type of status summary. Check endpoint and schedule names before sharing. |
 | `GET /health` | Up to 50 endpoint summaries in name order, including the latest request, up to 20 `recent_verdicts` newest first and any current incident. Top-level `partial` indicates more endpoints exist. |
 | `GET /health/{name}` | Summary with `runs`, `revisions`, `policies` and `history`. An endpoint's `partial` indicates older retained requests exist. |
+| `POST /health/{name}/preview` | Any workspace member can submit a complete draft with `base_version`. Returns current and draft statistics, transition counts and up to 100 request summaries with both verdicts and reason lists. A stale base returns HTTP 409. |
 | `POST /health/{name}/policy` | Supply `base_version` and the complete replacement policy. Omitted checks revert to defaults. Returns the new policy with HTTP 201. |
 | `POST /health/{name}/triage` | Supply the incident's current `token`, an `action` of `acknowledge` or `resolve`, and a `note` of up to 500 characters. Resolution requires a nonblank note. Returns the recorded action with HTTP 201. |
 
@@ -70,6 +104,23 @@ report = fleet.endpoint_health("weekly-digest")
 for run in report.runs:
     if run.verdict == "breach" and run.triage != "resolved":
         print(run.id, run.revision, run.reasons)
+```
+
+Preview the impact of replacing the existing text rule. Both preview and
+save reset omitted fields to defaults. The preview response excludes prompts,
+output text and the draft rules.
+
+```python
+preview = fleet.preview_policy(
+    report.name,
+    base_version=report.policy.version,
+    forbidden_text="review",
+)
+print(preview.current.pass_pct, preview.draft.pass_pct)
+print(preview.new_breaches, preview.cleared, preview.changed_reasons)
+for request in preview.runs:
+    if request.change != "unchanged":
+        print(request.id, request.change, request.reasons, request.draft_reasons)
 ```
 
 After reviewing the evidence, acknowledge the same snapshot.

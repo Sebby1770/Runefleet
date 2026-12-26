@@ -95,6 +95,31 @@ remaining runs or `fleet.experiment_report(id)` to save passing evidence.
 Neither operation promotes a workflow. For [package transfer](packages.md#use-the-python-sdk),
 preview the dependencies on the destination before importing a copy.
 
+## Inspect rehearsals and preview monitoring changes
+
+In the demo, read the most recent rehearsal and compare draft policy
+results with the existing checks. These operations start no runs.
+
+```python
+from runefleet.client import FleetClient
+
+fleet = FleetClient("http://127.0.0.1:8000")
+latest = fleet.rehearsals(endpoint="weekly-digest", limit=1)
+if latest.rehearsals:
+    job = fleet.rehearsal(latest.rehearsals[0].id)
+    print(job.regressions, job.changed_outputs, job.passes_check)
+
+policy = fleet.endpoint_health("weekly-digest").policy
+preview = fleet.preview_policy(
+    "weekly-digest", base_version=policy.version, forbidden_text="review"
+)
+print(preview.new_breaches, preview.cleared)
+```
+
+A preview replaces the whole policy in memory. Omitted fields take their
+defaults. Only `set_policy` persists changes. See the [submission example](rehearsals.md#use-the-python-client)
+before replaying recorded inputs against a new version.
+
 ## Review and change an endpoint
 
 `fleet.deployments()` returns the current endpoints and eligible reports.

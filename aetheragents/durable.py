@@ -25,6 +25,7 @@ from .costs import estimate_cost
 from .deployments import mount_deployments
 from .experiments import mount_experiments
 from .llm.base import LLMProvider, StreamEvent, Usage, _managed_stream
+from .rehearsals import mount_rehearsals
 from .runstore import LostLease, RunConflict, RunStore, digest
 from .schedules import ScheduleStore, mount_schedules
 from .server import _error
@@ -433,6 +434,7 @@ def mount_runs(
     mount_batches(app, settings, authorize, worker)
     mount_experiments(app, settings, authorize, worker, blueprints)
     mount_deployments(app, store, blueprints, authorize, worker.start, handled)
+    mount_rehearsals(app, authorize, worker, blueprints, handled)
     worker.schedules = mount_schedules(app, store, blueprints, authorize, handled)
 
     def response(payload: dict[str, Any], status: int = 200) -> JSONResponse:
