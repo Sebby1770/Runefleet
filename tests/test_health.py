@@ -22,6 +22,7 @@ from runefleet.client import (  # noqa: E402
     HealthAction,
     HealthIndex,
     HealthPolicy,
+    PolicyPreview,
 )
 
 API = "/studio/api"
@@ -295,6 +296,9 @@ def test_evidence_limits_and_leaf_checks(client, settings, monkeypatch):
         "max_latency_ms": 2000,
         "max_cost_usd": 0.30,
     }
+    draft = PolicyPreview.model_validate(post(client, DETAIL + "/preview", rules, 200, VIEWER))
+    assert draft.cleared == 1 and draft.draft.passed == 1
+    assert draft.runs[0].draft_verdict == "pass"
     post(client, POLICY, rules)
     result = detail(client)
     assert result.p95_ms == 2000 and result.last_run.cost_usd == 0.30 and result.passed == 1
@@ -303,6 +307,11 @@ def test_evidence_limits_and_leaf_checks(client, settings, monkeypatch):
     nodes["stats"]["cost_usd"] = None
     save()
     assert detail(client).incident.reasons == ["Latency limit exceeded", "Cost unavailable"]
+    simulated = PolicyPreview.model_validate(
+        post(client, DETAIL + "/preview", dict(rules, base_version=2), 200)
+    )
+    assert simulated.changed_reasons == 1
+    assert simulated.runs[0].draft_reasons == ["Cost unavailable"]
     monkeypatch.setattr(health, "_SNAPSHOT_LIMIT", 10)
     assert detail(client).incident.reasons == ["Result too large to verify"]
 
@@ -441,3 +450,94 @@ def test_status_workspace_and_snapshot(client, settings, monkeypatch):
         mp.setattr(health, "schedule_index", pause_between_reads)
         assert client.get(API + "/status", headers=VIEWER).json()["blocked"] == 0
     assert client.get(API + "/status", headers=VIEWER).json()["blocked"] == 1
+
+
+def test_preview_draft_on_same_retained_requests_without_writes(client, settings):
+    preview = DETAIL + "/preview"
+    post(client, POLICY, {"base_version": 0, "required_text": "pilot"})
+    new = submit(client, "Review PILOT notes.")
+    cleared = submit(client, "Review renewal.")
+    changed = submit(client, "Review draft.")
+    same = submit(client, "Collect pilot feedback.")
+    before = detail(client)
+    post(client, TRIAGE, {"token": before.incident.token, "action": "acknowledge"})
+    before = detail(client)
+    proposal = {"base_version": 1, "forbidden_text": "Review"}
+    with settings.connect() as db:
+        count = db.execute("SELECT COUNT(*) FROM workflow_runs").fetchone()[0]
+    result = post(client, preview, proposal, 200, VIEWER)
+    assert not result["partial"] and result["base_version"] == 1
+    assert result["name"] == "notes" and result["revision"] == 1
+    assert result["current"]["pass_pct"] == 50 and result["draft"]["pass_pct"] == 25
+    assert result["new_breaches"] == 1 and result["cleared"] == 0 and result["changed_reasons"] == 2
+    by_id = {r["id"]: r for r in result["runs"]}
+    assert by_id[new]["change"] == "new_breach"
+    assert by_id[same]["change"] == "unchanged"
+    assert by_id[changed]["change"] == "changed_reasons"
+    assert by_id[changed]["reasons"] == ["Required text missing"]
+    assert by_id[changed]["draft_reasons"] == ["Forbidden text found"]
+    assert by_id[changed]["triage"] == "acknowledged"
+    assert "Review" not in str(result) and "feedback" not in str(result)
+    second = post(client, preview, {"base_version": 1, "forbidden_text": "draft"}, 200, OP)
+    assert second["cleared"] == 1
+    assert next(r for r in second["runs"] if r["id"] == cleared)["change"] == "cleared"
+    assert detail(client).model_dump(exclude={"as_of"}) == before.model_dump(exclude={"as_of"})
+    with settings.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM workflow_runs").fetchone()[0] == count
+        assert [
+            r[0]
+            for r in db.execute(
+                "SELECT action FROM studio_audit WHERE action LIKE 'health.%' ORDER BY id"
+            )
+        ] == ["health.policy", "health.acknowledge"]
+
+    post(client, POLICY, proposal)
+    applied = detail(client)
+    assert applied.policy.version == 2
+    assert applied.incident.count == result["draft"]["breached"]
+    assert applied.pass_pct == result["draft"]["pass_pct"]
+    assert all(
+        r.verdict == by_id[r.id]["draft_verdict"] and r.reasons == by_id[r.id]["draft_reasons"]
+        for r in applied.runs
+    )
+    post(client, preview, proposal, 409, VIEWER)
+
+
+def test_preview_boundaries_and_limited_history(client, settings, monkeypatch):
+    preview = DETAIL + "/preview"
+    body = {"base_version": 0, "required_text": "pilot"}
+    post(client, preview, body, 401, {})
+    post(client, preview, body, 404, OTHER)
+    post(client, preview, body, 403, {**VIEWER, "Origin": "https://other.invalid"})
+    for extra in (
+        {"max_latency_ms": False},
+        {"max_cost_usd": 0},
+        {"required_text": "private-input"},
+        {"forbidden_text": "secret=example"},
+        {"forbidden_text": "PIL"},
+    ):
+        rejected = post(client, preview, {**body, **extra}, 422)
+        assert "private-input" not in str(rejected)
+    empty = post(client, preview, body, 200, VIEWER)
+    assert not empty["runs"] and empty["draft"]["pass_pct"] is None
+    ids = [submit(client, "Notes") for _ in range(4)]
+    with settings.connect() as db:
+        db.execute("UPDATE workflow_runs SET status='failed' WHERE id=?", (ids[1],))
+        db.execute("UPDATE workflow_runs SET status='cancelled' WHERE id=?", (ids[2],))
+        db.execute(
+            "UPDATE workflow_runs SET status='running', finished=NULL, lease=? WHERE id=?",
+            (time.time() + 120, ids[3]),
+        )
+    monkeypatch.setattr(health, "_REQUESTS", 3)
+    limited = post(client, preview, body, 200)
+    assert limited["partial"] and limited["draft"] == limited["current"]
+    assert [r["id"] for r in limited["runs"]] == ids[:0:-1]
+    assert [r["draft_verdict"] for r in limited["runs"]] == ["active", "cancelled", "breach"]
+    assert limited["runs"][-1]["draft_reasons"] == ["Execution failed"]
+    with settings.connect() as db:
+        db.execute("UPDATE workflow_runs SET finished=1 WHERE id=?", (ids[1],))
+    retained = post(client, preview, body, 200)
+    assert not retained["partial"] and retained["new_breaches"] == 1
+    assert retained["current"]["pass_pct"] == 100 and retained["draft"]["pass_pct"] == 0
+    monkeypatch.setattr(settings, "workflow_allowed", lambda scope, workflow_id: False)
+    post(client, preview, body, 404, VIEWER)

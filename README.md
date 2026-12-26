@@ -7,19 +7,19 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Runefleet brings a Python SDK and a visual workflow editor into one local
-workspace. Trace a surprising output back to its agent and turn the input
-into a regression test. Compare two versions on the same cases, then ship
-the one you trust behind a stable URL. Schedule recurring runs and catch
-missing content, slow responses or cost overruns even when every agent
-finishes successfully.
+workspace. Compare workflow versions on saved tests, then try the candidate
+on recorded requests while your endpoint keeps serving its current version.
+Trace a surprising output back to its agent and turn the input into a
+regression test. Schedule recurring work and catch missing content, slow
+responses or cost overruns even when every agent finishes successfully.
 
 The core SDK requires only Pydantic. You can review workflow packages and
 test built-in operations offline. Studio, model providers and telemetry are
 optional.
 
-![Runefleet command center with a five-agent workflow, recent runs and a tested endpoint](docs/images/command-center.png)
+![Runefleet command center with a five-agent workflow, two traffic rehearsals and a monitored endpoint](docs/images/command-center.png)
 
-[Mobile preview](docs/images/command-center-mobile.png) · [Experiments](docs/experiments.md) · [Packages](docs/packages.md) · [Monitoring](docs/monitoring.md) · [Schedules](docs/schedules.md) · [Python SDK](#python-sdk) · [HTTP client](docs/client.md) · [Upgrading from AetherAgents](docs/migration.md)
+[Mobile preview](docs/images/command-center-mobile.png) · [Rehearsals](docs/rehearsals.md) · [Experiments](docs/experiments.md) · [Packages](docs/packages.md) · [Monitoring](docs/monitoring.md) · [Schedules](docs/schedules.md) · [Python SDK](#python-sdk) · [HTTP client](docs/client.md) · [Upgrading from AetherAgents](docs/migration.md)
 
 ## Try Runefleet Studio
 
@@ -37,6 +37,25 @@ runefleet demo --port 8000
 
 On Windows, activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell.
 If port 8000 is busy, run `runefleet demo` and open the address it prints.
+
+### What did the tests miss?
+
+In the offline demo, two candidates pass every saved check. One of them
+drops an important topic from longer meeting notes. The live endpoint,
+`weekly-digest`, still serves version 3.
+
+1. Open [Rehearsals](http://127.0.0.1:8000/studio/#rehearsals), select
+   **Shorter digest** and choose **Regressions**. Select either red line in the chart. Version 4
+   missed “pilot” in **2 of 8** recorded requests.
+2. Select **Create test suite → Open draft**. Run the two suggested cases
+   against v4. Both fail. Switch to v5 and run the same cases. Both pass.
+3. Return to **Rehearsals → Actions first**. Version 5 passed **8 of 8** on
+   the same sample. Review the changed outputs and download a printable brief.
+   No rehearsal changes the serving version.
+
+![Recorded requests compared with a shorter meeting digest. Two paths turn red where the candidate lost the required topic.](docs/images/rehearsals.png)
+
+[Rehearsal walkthrough](docs/rehearsals.md) · [Mobile preview](docs/images/rehearsals-mobile.png) · [Draft a regression suite](docs/images/rehearsal-draft.png) · [Preview monitoring changes](docs/monitoring.md#preview-a-policy-change)
 
 ### Did the new version fix the problem?
 
@@ -65,7 +84,7 @@ runefleet package test runefleet/starters/support-handoff.runefleet.json
 
 ### Investigate a problem in the demo
 
-1. Open [Command center](http://127.0.0.1:8000/studio/). All 40 runs
+1. Open [Command center](http://127.0.0.1:8000/studio/). All 62 runs
    completed. Only 11 of the 13 requests to `weekly-digest` passed its checks.
 2. Select **1 unresolved incident**. Two meeting digests omitted the required
    topic “pilot”. Choose **Compare with passing run** to see what changed,

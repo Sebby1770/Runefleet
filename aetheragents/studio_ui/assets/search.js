@@ -85,11 +85,12 @@
     input.focus();
     render();
     try {
-      const [reviews, health, schedules, experiments] = await Promise.allSettled([
+      const [reviews, health, schedules, experiments, rehearsals] = await Promise.allSettled([
         window.ReviewDesk.reviews(current.signal),
         source.api("health", { signal: current.signal }),
         source.api("schedules", { signal: current.signal }),
         source.api("experiments", { signal: current.signal }),
+        source.api("rehearsals", { signal: current.signal }),
       ]);
       if (current !== session || !dialog.open) return;
       for (const d of health.value?.endpoints || []) {
@@ -121,6 +122,20 @@
           hint: s.endpoint + " · " + s.status,
           keywords: s.workflow_name,
           open: () => source.selectView("schedules/" + s.id),
+        });
+      }
+      for (const job of rehearsals.value?.rehearsals || []) {
+        items.push({
+          kind: "Rehearsal",
+          title: job.name,
+          hint:
+            job.endpoint +
+            " · v" +
+            job.candidate_version +
+            " · " +
+            (job.stale ? "Outdated" : job.verdict),
+          keywords: [job.workflow_name, job.id, job.status, "traffic"].join(" "),
+          open: () => source.selectView("rehearsals/" + job.id),
         });
       }
       for (const item of experiments.value?.experiments || []) {
@@ -161,7 +176,9 @@
           open: () => source.selectView("review/" + r.id + "/evidence"),
         });
       }
-      info = [reviews, health, schedules, experiments].some((r) => r.status === "rejected")
+      info = [reviews, health, schedules, experiments, rehearsals].some(
+        (r) => r.status === "rejected",
+      )
         ? "Some results unavailable"
         : "";
     } catch (error) {

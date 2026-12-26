@@ -616,3 +616,150 @@ body[data-view="tests"] main {
     align-content: end;
   }
 }
+
+/* Draft a regression suite from a rehearsal. */
+.tc-form,
+.tc-list,
+.tc-config,
+.tc-card {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tc-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(240px, 0.78fr) minmax(0, 2fr);
+  align-items: start;
+}
+.tc-card,
+.tc-config {
+  padding: 20px;
+  align-content: start;
+}
+.tc-config {
+  position: sticky;
+  top: 80px;
+}
+.tc-config h2 {
+  letter-spacing: -0.04em;
+  line-height: 1.14;
+  font-size: 1.45rem;
+}
+.tc-config p,
+.tc-prompt,
+.tc-evidence {
+  font-size: 0.86rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.tc-kicker,
+.tc-config .tc-counter,
+.tc-evidence summary {
+  font-size: 0.83rem;
+  font-weight: 660;
+  color: var(--violet-dark);
+}
+.tc-kicker,
+.tc-card header,
+.tc-card header label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.tc-card header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.tc-card header label {
+  font-weight: 660;
+  cursor: pointer;
+}
+.tc-card header input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--violet);
+}
+.tc-included {
+  border-color: #a6a1ed;
+  box-shadow: 0 2px 8px #30267b0c;
+}
+.tc-fields,
+.tc-pair {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.tc-fields:disabled {
+  display: none;
+}
+.tc-result {
+  font-weight: 650;
+  font-size: 0.76rem;
+  padding: 4px 9px;
+  border-radius: 14px;
+  color: #4f596f;
+  background: #eef1f7;
+  text-transform: capitalize;
+}
+.tc-regression {
+  color: #a72a45;
+  background: #ffe8ee;
+}
+.tc-improvement {
+  color: #0d765f;
+  background: #d9f8ef;
+}
+.tc-prompt {
+  white-space: pre-wrap;
+  max-height: 155px;
+  overflow: auto;
+  color: var(--ink);
+}
+.tc-check {
+  grid-column: 1/-1;
+  background: var(--pale);
+  padding: 11px 14px;
+  border-radius: 9px;
+}
+.tc-check small {
+  font-size: 0.77rem;
+  font-weight: 650;
+  color: var(--violet-dark);
+}
+.tc-form pre {
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 154px;
+  margin: 4px 0 0;
+}
+.tc-pair {
+  margin-top: 12px;
+}
+.tc-evidence summary {
+  cursor: pointer;
+}
+@media (max-width: 920px), (max-height: 630px) {
+  .tc-config {
+    position: static;
+  }
+  .tc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .tc-fields,
+  .tc-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tc-card,
+  .tc-config {
+    padding: 15px;
+  }
+}

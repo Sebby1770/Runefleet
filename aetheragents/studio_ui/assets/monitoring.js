@@ -157,6 +157,183 @@
     };
   }
 
+  // Every band represents requests with the same pair of verdicts. Stack the
+  // unchanged requests at the edges so that only the changed bands cross.
+  function transitions(report) {
+    const { current, draft, new_breaches: added, cleared } = report;
+    const total = current.passed + current.breached;
+    const svg = vector("svg", {
+      viewBox: "0 0 250 100",
+      preserveAspectRatio: "none",
+      "aria-hidden": true,
+    });
+    const position = (n) => (100 * n) / total;
+    function band(start, end, size, color) {
+      if (!size) return;
+      const from = position(start),
+        to = position(end);
+      const bottom = position(start + size),
+        base = position(end + size);
+      svg.append(
+        vector("path", {
+          d: `M5 ${from} C115 ${from} 135 ${to} 245 ${to} V${base} C135 ${base} 115 ${bottom} 5 ${bottom}Z`,
+          fill: color,
+        }),
+      );
+    }
+    const stable = current.passed - added;
+    band(0, 0, stable, "#54dec03b");
+    band(current.passed + cleared, draft.passed + added, current.breached - cleared, "#f387a24d");
+    band(current.passed, stable, cleared, "#4ce1bbcc");
+    band(stable, draft.passed, added, "#ff829fc9");
+    for (const [x, height] of [
+      [0, position(current.passed)],
+      [245, position(draft.passed)],
+    ]) {
+      svg.append(
+        vector("rect", { x, y: 0, width: 5, height, fill: "#74efd3" }),
+        vector("rect", { x, y: height, width: 5, height: 100 - height, fill: "#ff97af" }),
+      );
+    }
+    return svg;
+  }
+
+  function comparison(current, report) {
+    function score(label, stats) {
+      return el(
+        "div",
+        "mn-score",
+        el("span", "", label),
+        el("strong", "", percent(stats?.pass_pct)),
+        stats ? el("span", "", stats.passed + " passed") : el("span", "mn-wait", "Awaiting"),
+        stats ? el("span", "", count(stats.breached, "breach")) : el("span", "mn-wait", "preview"),
+      );
+    }
+    const chart =
+      report && current.pass_pct != null
+        ? transitions(report)
+        : el("div", "mn-no-chart", icon("arrow"));
+    return el(
+      "section",
+      "mn-comparison",
+      el("div", "mn-scale", score("Current", current), chart, score("Draft", report?.draft)),
+      el(
+        "p",
+        "",
+        current.pass_pct == null
+          ? "No requests to assess yet."
+          : count(current.passed + current.breached, "request") +
+              " assessed · " +
+              (report ? "Same inputs and outputs" : "Current checks only"),
+      ),
+    );
+  }
+
+  function impact(report, host) {
+    const result = el("section", "mn-impact", comparison(report.current, report));
+    const filters = el("div", "mn-filters");
+    const list = el("div", "mn-changes");
+    const names = {
+      new_breach: "New breach",
+      cleared: "Cleared",
+      changed_reasons: "Reasons changed",
+      unchanged: "Unchanged",
+    };
+    const options = [
+      ["new_breach", "New breaches", report.new_breaches],
+      ["cleared", "Cleared", report.cleared],
+      ["changed_reasons", "Reasons changed", report.changed_reasons],
+      ["all", "All", report.current.total],
+    ];
+    function row(run) {
+      const inspect = button(
+        "Inspect run",
+        async () => {
+          problem.textContent = "";
+          inspect.disabled = true;
+          try {
+            await host.inspect(run.id);
+          } catch (err) {
+            if (err.name !== "AbortError") problem.textContent = err.message;
+          } finally {
+            inspect.disabled = false;
+          }
+        },
+        "small-button",
+        "history",
+      );
+      const problem = el("p", "rf-alert");
+      problem.setAttribute("role", "alert");
+      const reason = (name, verdict, reasons) =>
+        el(
+          "div",
+          "mn-impact-reason",
+          el("strong", "", name),
+          el("span", "", reasons.length ? reasons.join(" · ") : labels[verdict]),
+        );
+      return el(
+        "details",
+        "mn-change",
+        el(
+          "summary",
+          "",
+          el(
+            "span",
+            "",
+            el("strong", "", run.id.slice(0, 8)),
+            el("span", "", " · v" + run.workflow_version),
+          ),
+          el("span", "mn-transition", badge(run.verdict), icon("arrow"), badge(run.draft_verdict)),
+          icon("plus"),
+        ),
+        el(
+          "div",
+          "mn-difference",
+          small(names[run.change] + " · " + time(run.started)),
+          reason("Current", run.verdict, run.reasons),
+          reason("Draft", run.draft_verdict, run.draft_reasons),
+          small(
+            revision(run) +
+              " · " +
+              latency(run.duration_ms) +
+              " · " +
+              cost(run.cost_usd) +
+              (run.triage ? " · Currently " + run.triage : ""),
+          ),
+          inspect,
+          problem,
+        ),
+      );
+    }
+    function select(key) {
+      filters
+        .querySelectorAll("button")
+        .forEach((b, i) => b.setAttribute("aria-pressed", String(options[i][0] === key)));
+      const runs = report.runs.filter((r) => key === "all" || key === r.change);
+      list.replaceChildren(...runs.map(row));
+      list.scrollTop = 0;
+      if (runs.length && key !== "all") list.firstChild.open = true;
+    }
+    for (const [key, title, n] of options) {
+      const tab = button(title + " · " + n, () => select(key), "");
+      tab.disabled = !n;
+      filters.append(tab);
+    }
+    if (report.current.total) {
+      result.append(filters, list);
+      select(options.find((o) => o[2])[0]);
+    }
+    result.append(
+      small(
+        (report.partial ? "Latest 100 requests" : "Sample") +
+          " at " +
+          time(report.as_of) +
+          ". Active and cancelled requests are excluded from pass rates.",
+      ),
+    );
+    return result;
+  }
+
   function create(host) {
     const root = document.querySelector('[data-panel="monitoring"]');
     const canWrite = host.canOperate();
@@ -187,82 +364,197 @@
       );
     }
 
+    function policyEditor(data, form, problem, submit) {
+      const p = data.policy;
+      function input(value) {
+        const node = el("input", "");
+        node.value = value ?? "";
+        node.maxLength = 160;
+        return node;
+      }
+      const required = input(p.required_text),
+        forbidden = input(p.forbidden_text);
+      const checkbox = el("input", "");
+      checkbox.type = "checkbox";
+      checkbox.checked = p.require_output;
+      const duration = input(p.max_latency_ms),
+        spend = input(p.max_cost_usd);
+      Object.assign(duration, {
+        type: "number",
+        min: "1",
+        max: "86400000",
+        step: "1",
+        placeholder: "No limit",
+      });
+      Object.assign(spend, {
+        type: "number",
+        min: "0",
+        max: "1000000",
+        step: "any",
+        placeholder: "No limit",
+      });
+      spend.oninput = () =>
+        spend.setCustomValidity(
+          spend.value && spend.valueAsNumber === 0
+            ? "Set a positive cost or clear this field."
+            : "",
+        );
+      const payload = () => ({
+        base_version: p.version,
+        require_output: checkbox.checked,
+        required_text: required.value.trim(),
+        forbidden_text: forbidden.value.trim(),
+        max_latency_ms: duration.value ? duration.valueAsNumber : null,
+        max_cost_usd: spend.value ? spend.valueAsNumber : null,
+      });
+      const status = el(
+        "span",
+        "mn-note",
+        "Preview leaves the live policy and incident unchanged.",
+      );
+      status.setAttribute("role", "status");
+      const results = el("div", "mn-preview-results");
+      function resetResults() {
+        results.replaceChildren(
+          comparison(data),
+          small(
+            "Check this draft against up to 100 retained requests across revisions. No agents run.",
+          ),
+        );
+      }
+      resetResults();
+      let ticket = 0;
+      const preview = button(
+        "Preview impact",
+        async () => {
+          if (!form.reportValidity()) return;
+          const request = ++ticket;
+          preview.disabled = true;
+          submit.disabled = true;
+          problem.textContent = "";
+          status.textContent = "Checking recorded requests…";
+          try {
+            const result = await host.api("health/" + data.name + "/preview", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload()),
+            });
+            if (request !== ticket || !dialog.open || !form.isConnected) return;
+            status.textContent =
+              "Read-only preview · " +
+              count(result.draft.breached, "breach") +
+              " under draft checks.";
+            results.replaceChildren(impact(result, host));
+            results.scrollIntoView({ block: "nearest" });
+          } catch (err) {
+            if (
+              request !== ticket ||
+              !dialog.open ||
+              !form.isConnected ||
+              err.name === "AbortError"
+            )
+              return;
+            resetResults();
+            status.textContent = "Preview unavailable.";
+            problem.textContent = err.message;
+          } finally {
+            if (request === ticket) preview.disabled = submit.disabled = false;
+          }
+        },
+        "button secondary",
+        "pulse",
+      );
+      // Enter in a rule field should never publish a draft or reset triage.
+      form.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.isComposing && event.target.tagName === "INPUT") {
+          event.preventDefault();
+          preview.click();
+        }
+      });
+      form.addEventListener("input", () => {
+        ticket++;
+        resetResults();
+        status.textContent = "Draft changed. Preview to see the latest impact.";
+        problem.textContent = "";
+        preview.disabled = submit.disabled = false;
+      });
+      const reset = button(
+        "Reset draft",
+        () => {
+          checkbox.checked = p.require_output;
+          required.value = p.required_text;
+          forbidden.value = p.forbidden_text;
+          duration.value = p.max_latency_ms ?? "";
+          spend.value = p.max_cost_usd ?? "";
+          spend.dispatchEvent(new Event("input", { bubbles: true }));
+          status.textContent = "Draft reset to the checks shown when you opened this form.";
+        },
+        "rf-link",
+        "undo",
+      );
+      const draft = el(
+        "div",
+        "mn-draft",
+        el(
+          "header",
+          "",
+          el("h3", "", p.version ? "Policy v" + p.version : "Default policy"),
+          reset,
+        ),
+        el("label", "mn-checkbox", checkbox, "Require every final output"),
+        field("Required text", required),
+        field("Forbidden text", forbidden),
+        small("A match in any final output counts. Matching ignores case."),
+        el(
+          "div",
+          "mn-pair",
+          field("Latency limit (ms)", duration),
+          field("Cost limit (USD)", spend),
+        ),
+        small("A cost limit flags missing cost reports. Failed runs always count as breaches."),
+        el(
+          "p",
+          "mn-warning",
+          canWrite
+            ? "Saving resets incident triage and checks the latest sample, which can change after preview."
+            : "Read-only access. You can test different checks without saving them.",
+        ),
+      );
+      const pane = el(
+        "section",
+        "mn-preview",
+        el("header", "", el("h3", "", "Policy impact"), preview),
+        status,
+        results,
+      );
+      form.append(el("div", "mn-workbench", draft, pane));
+      return { payload, preview, reset };
+    }
+
     function editor(data, action) {
       const epoch = generation;
       const policy = action === "policy";
       const ack = action === "acknowledge";
-      const heading = policy ? "Edit checks" : ack ? "Acknowledge incident" : "Resolve incident";
+      dialog.classList.toggle("mn-policy", policy);
+      const heading = policy
+        ? canWrite
+          ? "Edit checks"
+          : "Try checks"
+        : ack
+          ? "Acknowledge incident"
+          : "Resolve incident";
       const submit = el(
         "button",
         "button primary",
         policy ? "Save checks" : ack ? "Confirm acknowledgement" : "Confirm resolution",
       );
-      const cancel = button("Cancel", () => dialog.close());
+      const cancel = button(canWrite ? "Cancel" : "Close", () => dialog.close());
       const problem = el("p", "rf-alert");
       problem.setAttribute("role", "alert");
       const form = el("form", "", el("h2", "", heading), small(data.name + " · " + revision(data)));
-      let payload;
+      let payload, preview, reset;
       if (policy) {
-        const p = data.policy;
-        function input(value) {
-          const node = el("input", "");
-          node.value = value ?? "";
-          node.maxLength = 160;
-          return node;
-        }
-        const required = input(p.required_text),
-          forbidden = input(p.forbidden_text);
-        const checkbox = el("input", "");
-        checkbox.type = "checkbox";
-        checkbox.checked = p.require_output;
-        const duration = input(p.max_latency_ms),
-          spend = input(p.max_cost_usd);
-        Object.assign(duration, {
-          type: "number",
-          min: "1",
-          max: "86400000",
-          step: "1",
-          placeholder: "No limit",
-        });
-        Object.assign(spend, {
-          type: "number",
-          min: "0",
-          max: "1000000",
-          step: "any",
-          placeholder: "No limit",
-        });
-        spend.oninput = () =>
-          spend.setCustomValidity(
-            spend.value && spend.valueAsNumber === 0
-              ? "Set a positive cost or clear this field."
-              : "",
-          );
-        form.append(
-          el("label", "mn-checkbox", checkbox, "Require every final output"),
-          field("Required text", required),
-          field("Forbidden text", forbidden),
-          small("A match in any final output counts. Matching ignores case."),
-          el(
-            "div",
-            "mn-pair",
-            field("Latency limit (ms)", duration),
-            field("Cost limit (USD)", spend),
-          ),
-          small("A cost limit flags missing cost reports. Failed runs always count as breaches."),
-          el(
-            "p",
-            "mn-warning",
-            "Saving checks resets incident triage and rechecks up to 100 retained requests across all revisions. No runs will start.",
-          ),
-        );
-        payload = () => ({
-          base_version: p.version,
-          require_output: checkbox.checked,
-          required_text: required.value.trim(),
-          forbidden_text: forbidden.value.trim(),
-          max_latency_ms: duration.value ? duration.valueAsNumber : null,
-          max_cost_usd: spend.value ? spend.valueAsNumber : null,
-        });
+        ({ payload, preview, reset } = policyEditor(data, form, problem, submit));
       } else {
         const note = el("textarea", "");
         note.maxLength = 500;
@@ -282,12 +574,20 @@
         );
         payload = () => ({ token: data.incident.token, action, note: note.value.trim() });
       }
-      form.append(problem, el("div", "dialog-actions", cancel, submit));
+      form.append(problem, el("div", "dialog-actions", cancel, canWrite ? submit : null));
       form.onsubmit = async (event) => {
         event.preventDefault();
         if (submit.disabled) return;
+        if (!canWrite) {
+          preview.click();
+          return;
+        }
         problem.textContent = "";
         cancel.disabled = submit.disabled = true;
+        if (preview) {
+          preview.disabled = reset.disabled = true;
+          for (const input of form.querySelectorAll("input")) input.disabled = true;
+        }
         try {
           await host.api("health/" + data.name + (policy ? "/policy" : "/triage"), {
             method: "POST",
@@ -303,10 +603,14 @@
           if (epoch === generation && err.name !== "AbortError") problem.textContent = err.message;
         } finally {
           cancel.disabled = submit.disabled = false;
+          if (preview) {
+            preview.disabled = reset.disabled = false;
+            for (const input of form.querySelectorAll("input")) input.disabled = false;
+          }
         }
       };
       dialog.oncancel = (event) => {
-        if (submit.disabled) event.preventDefault();
+        if (cancel.disabled) event.preventDefault();
       };
       dialog.setAttribute("aria-label", heading);
       dialog.replaceChildren(form);
@@ -764,7 +1068,15 @@
                   "calendar",
                 )
               : null,
-            canWrite ? button("Edit checks", edit, "button primary", "settings") : null,
+            canWrite
+              ? button(
+                  "Rehearse version",
+                  () => go("rehearsals/new/" + name),
+                  "button secondary",
+                  "rehearsal",
+                )
+              : null,
+            button(canWrite ? "Edit checks" : "Try checks", edit, "button primary", "settings"),
           ),
         ),
         error,

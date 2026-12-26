@@ -205,8 +205,83 @@
       const submit = el("button", "button primary");
       submit.type = "submit";
       const selected = () => matching.find((d) => d.name === target.value);
+      const rehearse = button(
+        "Rehearse first",
+        () => go("rehearsals/new/" + selected().name + "/" + c.workflow_id),
+        "button secondary",
+        "rehearsal",
+      );
+      const preview = el("div", "dp-rehearsal");
+      preview.setAttribute("role", "status");
+      let serial = 0;
+      async function review(d) {
+        const ticket = ++serial;
+        preview.replaceChildren();
+        if (!d || d.workflow_id === c.workflow_id) return;
+        preview.append(note("Looking for traffic rehearsals…"));
+        try {
+          const query = new URLSearchParams({
+            endpoint: d.name,
+            candidate_id: c.workflow_id,
+            limit: "1",
+          });
+          const response = await host.api("rehearsals?" + query);
+          if (ticket !== serial) return;
+          const job = response.rehearsals[0];
+          if (!job) {
+            preview.replaceChildren(
+              note(
+                "No traffic rehearsal for this candidate. Rehearse first to check it on recorded requests.",
+              ),
+            );
+            return;
+          }
+          const stale = job.stale || job.revision !== d.revision;
+          const status = stale
+            ? "Outdated rehearsal"
+            : job.verdict === "pass"
+              ? "Rehearsal passed"
+              : job.verdict === "hold"
+                ? "Rehearsal on hold"
+                : "Rehearsal in progress";
+          const warning = stale
+            ? "The policy or revision changed. Repeat this comparison."
+            : job.verdict === "hold"
+              ? "Review failed checks or missing evidence before promoting."
+              : job.verdict === "pending"
+                ? "Wait for the remaining requests before deciding."
+                : "Review changed outputs before promoting.";
+          preview.replaceChildren(
+            el(
+              "div",
+              "dp-evidence",
+              el("strong", "rf-result rf-result-" + (stale ? "pending" : job.verdict), status),
+              el(
+                "span",
+                "",
+                job.candidate.passed +
+                  "/" +
+                  job.total +
+                  " passed · " +
+                  job.regressions +
+                  " regression" +
+                  (job.regressions === 1 ? "" : "s"),
+              ),
+              note(warning),
+              button("View rehearsal", () => go("rehearsals/" + job.id), "rf-link", "arrow"),
+            ),
+          );
+        } catch {
+          if (ticket === serial)
+            preview.replaceChildren(
+              note("Rehearsal evidence unavailable. Check Rehearsals before promoting."),
+            );
+        }
+      }
       const update = () => {
         const d = selected();
+        review(d);
+        rehearse.hidden = !d || d.workflow_id === c.workflow_id;
         nameField.hidden = name.disabled = hint.hidden = Boolean(d);
         name.setCustomValidity(
           !d && deployments.some((item) => item.name === name.value)
@@ -237,7 +312,8 @@
         hint,
         address,
         message,
-        actions(button("Cancel", overview), submit),
+        preview,
+        actions(button("Cancel", overview), rehearse, submit),
       );
       submitter(
         form,
@@ -459,6 +535,14 @@
             summary(label(d), "Revision " + d.revision + " · " + d.suite_name + " · " + score(d)),
             actions(
               report(d),
+              write
+                ? button(
+                    "Rehearse version",
+                    () => go("rehearsals/new/" + d.name),
+                    "small-button",
+                    "rehearsal",
+                  )
+                : null,
               button("View health", () => go("monitoring/" + d.name), "small-button", "pulse"),
               write && !d.paused
                 ? button(

@@ -96,6 +96,19 @@ jobs:
           trap 'kill "$studio_pid"' EXIT
           curl --silent --show-error --fail --retry-connrefused --retry 12 --retry-delay 1 \
             http://127.0.0.1:8765/studio/ --output /dev/null
-          for suite in overview insights release studio compare replay builder lab profiles batches deployments schedules monitoring experiments packages; do
+          for suite in overview insights release studio compare replay builder lab profiles batches deployments schedules monitoring experiments packages rehearsals; do
             /tmp/runefleet-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_$suite.py" http://127.0.0.1:8765/studio/
           done
+      - name: Verify the packaged demo and capture a regression suite
+        working-directory: ${{ runner.temp }}
+        run: |
+          /tmp/runefleet-core/bin/runefleet demo --port 8766 > demo.log 2>&1 &
+          demo_pid=$!
+          trap 'kill "$demo_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..90}; do
+            if grep -q 'Press Ctrl+C' demo.log; then break; fi
+            if ! kill -0 "$demo_pid"; then cat demo.log; exit 1; fi
+            sleep 1
+          done
+          grep -q 'Press Ctrl+C' demo.log || { cat demo.log; exit 1; }
+          /tmp/runefleet-core/bin/python "$GITHUB_WORKSPACE/tests/browser/check_rehearsal_draft.py" http://127.0.0.1:8766/studio/

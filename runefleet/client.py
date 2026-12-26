@@ -355,6 +355,140 @@ class StatusReport(_Snapshot):
         return self.partial or bool(self.unresolved or self.blocked)
 
 
+class PolicyStats(_Snapshot):
+    total: int
+    passed: int
+    breached: int
+    active: int
+    cancelled: int
+    pass_pct: float | None
+    p95_ms: float | None
+
+
+class PolicyImpact(HealthRun):
+    draft_verdict: HealthVerdict
+    draft_reasons: list[str]
+    change: Literal["new_breach", "cleared", "changed_reasons", "unchanged"]
+
+
+class PolicyPreview(_Snapshot):
+    as_of: float
+    name: str
+    revision: int
+    base_version: int
+    partial: bool
+    current: PolicyStats
+    draft: PolicyStats
+    new_breaches: int
+    cleared: int
+    changed_reasons: int
+    runs: list[PolicyImpact]
+
+
+class RehearsalVersion(_Snapshot):
+    id: str
+    version: int
+    name: str
+    available: bool
+    uses_profiles: bool
+
+
+class RehearsalRequest(HealthRun):
+    prompt: str = Field(repr=False)
+    selectable: bool
+    blocked_reason: str | None
+
+
+class RehearsalSource(_Snapshot):
+    endpoint: str
+    revision: int
+    workflow_id: str
+    workflow_version: int
+    workflow_name: str
+    blueprint_id: str
+    paused: bool
+    policy: HealthPolicy
+    versions: list[RehearsalVersion]
+    runs: list[RehearsalRequest]
+    partial: bool
+    limit: int
+
+
+class RehearsalStats(PolicyStats):
+    expired: int
+    cost_usd: float | None
+
+
+class RehearsalObservation(_Snapshot):
+    id: str | None
+    revision: int | None
+    workflow_id: str | None
+    workflow_version: int | None
+    started: float | None
+    finished: float | None
+    status: Status | Literal["expired"]
+    duration_ms: float | None
+    cost_usd: float | None
+    verdict: HealthVerdict | Literal["expired"]
+    reasons: list[str]
+    outputs: dict[str, str] = Field(repr=False)
+    truncated: bool
+
+
+class RehearsalPair(_Snapshot):
+    prompt: str | None = Field(repr=False)
+    baseline: RehearsalObservation
+    candidate: RehearsalObservation
+    change: Literal["pending", "incomplete", "improvement", "regression", "unchanged"]
+    output_changed: bool | None
+
+
+class RehearsalSummary(_Snapshot):
+    id: str
+    name: str
+    author: str
+    created: float
+    endpoint: str
+    revision: int
+    policy_version: int
+    workflow_id: str
+    workflow_version: int
+    workflow_name: str
+    blueprint_id: str
+    candidate_id: str
+    candidate_version: int
+    stale: bool
+    status: Literal["queued", "running", "completed", "cancelled", "expired"]
+    verdict: Literal["pending", "pass", "hold"]
+    total: int
+    finished: int
+    regressions: int
+    improvements: int
+    unchanged_breaches: int
+    changed_outputs: int
+    baseline: RehearsalStats
+    candidate: RehearsalStats
+
+    @property
+    def done(self) -> bool:
+        return self.finished == self.total
+
+    @property
+    def passes_check(self) -> bool:
+        """A historical pass cannot certify a changed deployment or policy."""
+        return self.done and not self.stale and self.verdict == "pass"
+
+
+class Rehearsal(RehearsalSummary):
+    policy: HealthPolicy
+    pairs: list[RehearsalPair]
+
+
+class RehearsalIndex(_Snapshot):
+    rehearsals: list[RehearsalSummary]
+    partial: bool
+
+
 class ExperimentMetrics(_Snapshot):
     passed: int
     evaluated: int
@@ -449,7 +583,7 @@ class ExperimentReport(_Snapshot):
 
 
 _Result = TypeVar("_Result", bound=BaseModel)
-_Job = TypeVar("_Job", Run, Batch, Experiment)
+_Job = TypeVar("_Job", Run, Batch, Experiment, Rehearsal)
 
 
 def _timeout(value: float) -> float:
@@ -468,7 +602,7 @@ def _path(collection: str, key: str) -> str:
     # API identifiers are single, unescaped path segments.
     pattern = (
         r"[a-z][a-z0-9]*(-[a-z0-9]+)*"
-        if collection in ("deployments", "health")
+        if collection in ("deployments", "health", "rehearsals/source")
         else r"[a-f0-9]{32}"
     )
     if len(key) > 48 or not re.fullmatch(pattern, key):
@@ -714,6 +848,62 @@ class FleetClient:
     def cancel_batch(self, batch_id: str) -> Batch:
         return self._request(Batch, _path("batches", batch_id) + "/cancel", {})
 
+    def rehearsal_source(self, endpoint: str) -> RehearsalSource:
+        """Review recent requests and candidate versions without starting any runs."""
+        return self._request(RehearsalSource, _path("rehearsals/source", endpoint))
+
+    def rehearsals(
+        self, *, endpoint: str | None = None, candidate_id: str | None = None, limit: int = 30
+    ) -> RehearsalIndex:
+        """List recent rehearsals, optionally filtering before applying the result limit."""
+        if isinstance(limit, bool) or not 1 <= limit <= 30:
+            raise ValueError("Choose a rehearsal limit between 1 and 30.")
+        query = {"limit": str(limit)}
+        if endpoint is not None:
+            query["endpoint"] = endpoint
+        if candidate_id is not None:
+            query["candidate_id"] = candidate_id
+        return self._request(RehearsalIndex, "/rehearsals?" + urlencode(query))
+
+    def rehearsal(self, rehearsal_id: str) -> Rehearsal:
+        return self._request(Rehearsal, _path("rehearsals", rehearsal_id))
+
+    def submit_rehearsal(
+        self,
+        endpoint: str,
+        candidate_id: str,
+        run_ids: Sequence[str],
+        *,
+        name: str,
+        expected_revision: int,
+        policy_version: int,
+        request_key: str,
+    ) -> Rehearsal:
+        """Run the candidate once per selected request. Providers and tools can be invoked."""
+        if isinstance(run_ids, (str, bytes)) or not 1 <= len(run_ids) <= 10:
+            raise ValueError("Select between 1 and 10 recorded requests.")
+        if len(set(run_ids)) != len(run_ids):
+            raise ValueError("Choose distinct recorded requests.")
+        return self._request(
+            Rehearsal,
+            "/rehearsals",
+            {
+                "endpoint": endpoint,
+                "candidate_id": candidate_id,
+                "run_ids": list(run_ids),
+                "name": name,
+                "expected_revision": expected_revision,
+                "policy_version": policy_version,
+                "request_key": _key(request_key),
+            },
+        )
+
+    def cancel_rehearsal(self, rehearsal_id: str) -> Rehearsal:
+        return self._request(Rehearsal, _path("rehearsals", rehearsal_id) + "/cancel", {})
+
+    def wait_rehearsal(self, rehearsal_id: str, *, timeout: float = 60.0) -> Rehearsal:
+        return self._wait(Rehearsal, _path("rehearsals", rehearsal_id), timeout)
+
     def experiments(self) -> ExperimentIndex:
         """Fetch recent paired evaluations and the maximum number of runs per submission."""
         return self._request(ExperimentIndex, "/experiments")
@@ -810,6 +1000,31 @@ class FleetClient:
     def endpoint_health(self, name: str) -> EndpointHealth:
         """Get recent requests, policy checks, incident and triage history."""
         return self._request(EndpointHealth, _path("health", name))
+
+    def preview_policy(
+        self,
+        name: str,
+        *,
+        base_version: int,
+        required_text: str = "",
+        forbidden_text: str = "",
+        require_output: bool = True,
+        max_latency_ms: int | None = None,
+        max_cost_usd: float | None = None,
+    ) -> PolicyPreview:
+        """Compare proposed checks with the current policy on the same retained requests."""
+        return self._request(
+            PolicyPreview,
+            _path("health", name) + "/preview",
+            {
+                "base_version": base_version,
+                "required_text": required_text,
+                "forbidden_text": forbidden_text,
+                "require_output": require_output,
+                "max_latency_ms": max_latency_ms,
+                "max_cost_usd": max_cost_usd,
+            },
+        )
 
     def set_policy(
         self,

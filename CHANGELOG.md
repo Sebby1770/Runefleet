@@ -21,6 +21,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **[Rehearsals](docs/rehearsals.md)** run a candidate on selected deployment
+  requests and compare it with recorded outputs under the same checks.
+  Review changes in the interactive chart, capture regressions in Test lab
+  and see the latest rehearsal alongside the promotion form.
+- **[Policy preview](docs/monitoring.md#preview-a-policy-change)** shows
+  which requests would start passing or failing under a draft rule. Viewers
+  can explore changes without saving them.
+- The Python client can preview checks and submit, inspect or cancel
+  rehearsals. `runefleet rehearsal --check` rejects stale or incomplete
+  evidence and can write a printable brief.
+- The offline demo includes two candidates that pass a saved suite but
+  produce different results on the same eight recorded requests.
+
 - **[Experiments](docs/experiments.md)** compare two workflow versions on
   identical inputs. Repeat each case, inspect inconsistent outcomes and
   check latency and cost limits. Save a passing candidate as a Test lab

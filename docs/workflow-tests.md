@@ -7,6 +7,19 @@ repeat each case and check cost or latency. [Packages](packages.md) can
 carry the workflow and suite to another workspace. The receiving workspace
 runs its own tests before promotion.
 
+## Capture real requests
+
+On a completed [rehearsal](rehearsals.md#turn-a-request-into-a-test),
+choose **Create test suite**. Studio preselects regressions. Pick a final
+agent and an assertion per request. Exact matches use either a recorded
+result or a candidate result that you have reviewed. Long, truncated
+previews cannot become exact expectations. Use **Required text** for a
+literal substring or **Nonempty output** for a presence check.
+
+Choose **Open draft** to edit the proposed cases. Review the prompts and
+expected values before saving. The new suite persists independently of
+request retention and does not modify the deployment's original suite.
+
 ## Reproduce a regression locally
 
 1. Start [Studio](workflow-builder.md#try-a-change). In **Builder**, open the **Meeting digest** starter. Choose **Test workflow** and **Save & open tests**.

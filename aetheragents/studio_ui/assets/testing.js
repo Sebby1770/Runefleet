@@ -107,7 +107,8 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-    let state = null,
+    let capturePage = null,
+      state = null,
       busy = false,
       disposed = false,
       pending = null,
@@ -250,6 +251,31 @@
           ? " Long or empty outputs use a nonempty check."
           : "");
     }
+    async function fromRehearsal(id) {
+      const job = await api("rehearsals/" + id);
+      if (job.status !== "completed") throw Error("Choose a completed rehearsal.");
+      const { versions, suites } = await catalogFor(job.blueprint_id);
+      const flow = versions.find((v) => v.id === job.candidate_id);
+      if (!flow) throw Error("This workflow version is unavailable.");
+      const route = "#tests/rehearsal/" + id;
+      if (location.hash !== route || disposed) return;
+      capturePage = window.RehearsalTests.create(
+        job,
+        flow,
+        finalNodes(flow),
+        () => host.selectView("rehearsals/" + id),
+        (suite) =>
+          work(async () => {
+            await loadSuite(suite, flow, versions, suites);
+            if (disposed) return;
+            capturePage = null;
+            state.modified = true;
+            message = "Draft from " + job.name + " · Review each input and check before saving.";
+            if (location.hash === route) history.replaceState(null, "", "#tests");
+          }),
+      );
+      state = null;
+    }
     async function openReport(id) {
       const report = await api("test-reports/" + id);
       const suite = await api(
@@ -268,6 +294,12 @@
     }
     function show(id) {
       if (disposed || busy) return;
+      capturePage = null;
+      const rehearsal = id?.match(/^rehearsal\/([a-f0-9]{32})$/);
+      if (rehearsal && writable) {
+        switchTo(() => work(() => fromRehearsal(rehearsal[1])));
+        return;
+      }
       const target = id?.match(/^(report|capture)\/([a-f0-9]{32})$/);
       if (target && (target[1] === "report" || writable)) {
         switchTo(() =>
@@ -1087,6 +1119,10 @@
     }
     function draw() {
       if (disposed) return;
+      if (capturePage) {
+        content.replaceChildren(capturePage);
+        return;
+      }
       const tools = el("div", "tl-tools");
       const head = el(
         "header",
