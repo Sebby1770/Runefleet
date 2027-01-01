@@ -489,6 +489,126 @@ class RehearsalIndex(_Snapshot):
     partial: bool
 
 
+class LaunchRules(_Snapshot):
+    version: int
+    require_rehearsal: bool
+    min_samples: int
+    max_age_hours: int | None
+    require_approval: bool
+    created: float | None
+    author: str | None
+
+
+Decision = Literal["approve", "reject", "withdraw"]
+
+
+class LaunchReview(_Snapshot):
+    id: str
+    endpoint: str
+    report_id: str
+    workflow_id: str
+    workflow_version: int
+    revision: int
+    rules_version: int
+    policy_version: int
+    rehearsal_id: str | None
+    requested_by: str
+    requested_at: float
+    request_note: str = Field(repr=False)
+    status: Literal["pending", "approved", "rejected", "withdrawn", "stale", "applied"]
+    decision: Decision | None
+    decided_by: str | None
+    decided_at: float | None
+    decision_note: str | None = Field(repr=False)
+    applied_revision: int | None
+    can_decide: bool
+    can_withdraw: bool
+
+
+class LaunchTarget(_Snapshot):
+    deployment: Deployment
+    rules: LaunchRules
+    candidates: list[Candidate]
+
+
+class LaunchIndex(_Snapshot):
+    endpoints: list[LaunchTarget]
+    reviews: list[LaunchReview]
+    partial: bool
+
+
+class LaunchDetail(LaunchTarget):
+    reviews: list[LaunchReview]
+    rules_history: list[LaunchRules]
+    history: list[Deployment]
+    partial: bool
+
+
+class LaunchCheck(_Snapshot):
+    key: Literal["tests", "rehearsal", "freshness", "approval"]
+    label: str
+    status: Literal["pass", "hold", "pending", "optional"]
+    message: str
+
+
+class AffectedSchedule(_Snapshot):
+    id: str
+    name: str
+    state: str
+
+
+class LaunchPreflight(_Snapshot):
+    """Point-in-time checks. Promotion revalidates the evidence on the server."""
+
+    as_of: float
+    token: str = Field(repr=False)
+    endpoint: str
+    deployment: Deployment
+    candidate: Candidate
+    rules: LaunchRules
+    policy_version: int
+    rehearsal: RehearsalSummary | None
+    review: LaunchReview | None
+    checks: list[LaunchCheck]
+    schedules: list[AffectedSchedule]
+    expires_at: float | None
+    verdict: Literal["ready", "blocked", "review"]
+    can_request: bool
+    can_promote: bool
+
+
+class ActivityBucket(_Snapshot):
+    start: float
+    end: float
+    count: int
+
+
+class ActivityEvent(_Snapshot):
+    id: int
+    at: float
+    actor: str
+    family: str
+    action: str
+    subject: str
+    endpoint: str | None
+    route: str | None
+
+
+class ActivityPage(_Snapshot):
+    as_of: float
+    hours: int
+    sampled: int
+    partial: bool
+    total: int
+    next_before: int | None
+    families: list[str]
+    actors: list[str]
+    actions: list[str]
+    endpoints: list[str]
+    buckets: list[ActivityBucket]
+    events: list[ActivityEvent]
+
+
 class ExperimentMetrics(_Snapshot):
     passed: int
     evaluated: int
@@ -602,7 +722,7 @@ def _path(collection: str, key: str) -> str:
     # API identifiers are single, unescaped path segments.
     pattern = (
         r"[a-z][a-z0-9]*(-[a-z0-9]+)*"
-        if collection in ("deployments", "health", "rehearsals/source")
+        if collection in ("deployments", "health", "rehearsals/source", "launches")
         else r"[a-f0-9]{32}"
     )
     if len(key) > 48 or not re.fullmatch(pattern, key):
@@ -692,6 +812,107 @@ class FleetClient:
         finally:
             connection.close()
 
+    def launches(self) -> LaunchIndex:
+        """List endpoints, eligible alternatives and recent launch reviews."""
+        return self._request(LaunchIndex, "/launches")
+
+    def launch(self, endpoint: str) -> LaunchDetail:
+        return self._request(LaunchDetail, _path("launches", endpoint))
+
+    def preflight(self, endpoint: str, report_id: str) -> LaunchPreflight:
+        """Evaluate a particular promotion without changing the deployment."""
+        return self._request(
+            LaunchPreflight, _path("launches", endpoint) + _path("preflight", report_id)
+        )
+
+    def set_launch_rules(
+        self,
+        endpoint: str,
+        *,
+        base_version: int,
+        request_key: str,
+        require_rehearsal: bool = False,
+        min_samples: int = 1,
+        max_age_hours: int | None = None,
+        require_approval: bool = False,
+    ) -> LaunchRules:
+        """Replace all endpoint safeguards as an administrator. Omitted fields reset."""
+        return self._request(
+            LaunchRules,
+            _path("launches", endpoint) + "/rules",
+            {
+                "base_version": base_version,
+                "require_rehearsal": require_rehearsal,
+                "min_samples": min_samples,
+                "max_age_hours": max_age_hours,
+                "require_approval": require_approval,
+                "request_key": _key(request_key),
+            },
+        )
+
+    def request_launch_review(
+        self, preflight: LaunchPreflight, *, note: str, request_key: str
+    ) -> LaunchReview:
+        """Request an independent review for the exact evidence just inspected."""
+        return self._request(
+            LaunchReview,
+            _path("launches", preflight.endpoint) + "/reviews",
+            {
+                "report_id": preflight.candidate.report_id,
+                "token": preflight.token,
+                "note": note,
+                "request_key": _key(request_key),
+            },
+        )
+
+    def decide_launch(
+        self,
+        endpoint: str,
+        review_id: str,
+        action: Decision,
+        *,
+        note: str,
+        request_key: str,
+    ) -> LaunchReview:
+        """Approve, reject or withdraw a review without promoting a workflow."""
+        return self._request(
+            LaunchReview,
+            _path("launches", endpoint) + _path("reviews", review_id),
+            {"action": action, "note": note, "request_key": _key(request_key)},
+        )
+
+    def activity(
+        self,
+        *,
+        hours: Literal[24, 168, 720, 2160] = 168,
+        limit: int = 40,
+        before: int | None = None,
+        as_of: float | None = None,
+        family: str | None = None,
+        actor: str | None = None,
+        action: str | None = None,
+        endpoint: str | None = None,
+        q: str | None = None,
+        bucket: int | None = None,
+        fit: bool = False,
+    ) -> ActivityPage:
+        """Read one page of workspace events. Reuse as_of when following next_before."""
+        filters = {
+            "hours": hours,
+            "limit": limit,
+            "before": before,
+            "as_of": as_of,
+            "family": family,
+            "actor": actor,
+            "action": action,
+            "endpoint": endpoint,
+            "q": q,
+            "bucket": bucket,
+            "fit": "true" if fit else None,
+        }
+        query = urlencode({key: val for key, val in filters.items() if val is not None})
+        return self._request(ActivityPage, "/activity?" + query)
+
     def deployments(self) -> DeploymentIndex:
         return self._request(DeploymentIndex, "/deployments")
 
@@ -707,6 +928,7 @@ class FleetClient:
         request_key: str,
         report_id: str | None = None,
         target_revision: int | None = None,
+        launch_token: str | None = None,
     ) -> Deployment:
         """Use a report ID to promote or an earlier promotion revision to roll back."""
         return self._request(
@@ -718,6 +940,7 @@ class FleetClient:
                 "request_key": _key(request_key),
                 "report_id": report_id,
                 "target_revision": target_revision,
+                **({"launch_token": launch_token} if launch_token is not None else {}),
             },
         )
 

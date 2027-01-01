@@ -114,6 +114,22 @@
             keywords: "monitoring health " + d.workflow_name,
             open: () => source.selectView("monitoring/" + d.name),
           });
+        items.push(
+          {
+            kind: "Launch control",
+            title: d.name,
+            hint: "Promotion rules and reviews · " + d.workflow_name,
+            keywords: "launch safeguards approval preflight",
+            open: () => source.selectView("launches/" + d.name),
+          },
+          {
+            kind: "Activity",
+            title: d.name,
+            hint: "Deployment and policy changes",
+            keywords: "history audit timeline",
+            open: () => source.selectView("activity/endpoint/" + d.name),
+          },
+        );
       }
       for (const s of schedules.value?.schedules || []) {
         items.push({

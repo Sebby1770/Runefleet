@@ -21,6 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **[Launch control](docs/launch-control.md)** checks the saved tests, latest
+  rehearsal, age of evidence and independent approval for an endpoint.
+  Administrators can opt into each additional safeguard. Studio rechecks
+  them at promotion time for every client. The demo holds v4 and clears v5.
+- **[Activity](docs/activity.md)** shows a searchable timeline of workspace
+  changes with time, actor and endpoint filters, linked records and JSON export.
+- The Python client supports preflight checks, versioned rules, independent
+  review and activity pages. Use `runefleet launch --check` for CI,
+  `--html` for a printable brief and `runefleet activity` for recent changes.
+
 - **[Rehearsals](docs/rehearsals.md)** run a candidate on selected deployment
   requests and compare it with recorded outputs under the same checks.
   Review changes in the interactive chart, capture regressions in Test lab

@@ -6,12 +6,15 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Runefleet brings a Python SDK and a visual workflow editor into one local
-workspace. Compare workflow versions on saved tests, then try the candidate
-on recorded requests while your endpoint keeps serving its current version.
-Trace a surprising output back to its agent and turn the input into a
-regression test. Schedule recurring work and catch missing content, slow
-responses or cost overruns even when every agent finishes successfully.
+Runefleet pairs a Python SDK with a visual editor for multi-agent workflows.
+Run a candidate on recorded requests while your endpoint keeps serving its
+current version. Trace an omission back to the agent that introduced it,
+save the failing case as a test and verify the fix.
+
+Decide what each endpoint needs before a launch. You can require a passing
+rehearsal, recent evidence and a second person’s approval. Studio checks
+those rules again when an operator promotes a version, including changes
+made through Python or the API.
 
 The core SDK requires only Pydantic. You can review workflow packages and
 test built-in operations offline. Studio, model providers and telemetry are
@@ -19,7 +22,7 @@ optional.
 
 ![Runefleet command center with a five-agent workflow, two traffic rehearsals and a monitored endpoint](docs/images/command-center.png)
 
-[Mobile preview](docs/images/command-center-mobile.png) · [Rehearsals](docs/rehearsals.md) · [Experiments](docs/experiments.md) · [Packages](docs/packages.md) · [Monitoring](docs/monitoring.md) · [Schedules](docs/schedules.md) · [Python SDK](#python-sdk) · [HTTP client](docs/client.md) · [Upgrading from AetherAgents](docs/migration.md)
+[Mobile preview](docs/images/command-center-mobile.png) · [Launch control](docs/launch-control.md) · [Activity](docs/activity.md) · [Rehearsals](docs/rehearsals.md) · [Experiments](docs/experiments.md) · [Packages](docs/packages.md) · [Monitoring](docs/monitoring.md) · [Schedules](docs/schedules.md) · [Python SDK](#python-sdk) · [HTTP client](docs/client.md) · [Upgrading from AetherAgents](docs/migration.md)
 
 ## Try Runefleet Studio
 
@@ -37,6 +40,34 @@ runefleet demo --port 8000
 
 On Windows, activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell.
 If port 8000 is busy, run `runefleet demo` and open the address it prints.
+
+### Which version should go live?
+
+Open [Launch control](http://127.0.0.1:8000/studio/#launches/weekly-digest)
+and switch between the two candidates. Both pass the same three saved test
+cases. The demo endpoint also requires a passing rehearsal on eight requests.
+
+| Candidate | Saved tests | Recorded requests | Decision |
+| --- | --- | --- | --- |
+| v4 · Shorter digest | 3/3 | 6/8 | Blocked. Two digests lost the pilot topic. |
+| v5 · Actions first | 3/3 | 8/8 | Ready for an operator to promote. |
+
+Version 3 stays live while you compare the results. Inspect the four linked
+schedules, then choose **Download brief** to save a printable snapshot.
+[Activity](http://127.0.0.1:8000/studio/#activity/endpoint/weekly-digest)
+shows who changed the endpoint, its monitoring policy and its launch rules.
+
+![Launch control for weekly-digest showing the path from v3 to v5, passing evidence and the four schedules affected by a promotion](docs/images/launch-control.png)
+
+[Mobile preview](docs/images/launch-control-mobile.png) · [Set launch rules](docs/launch-control.md#set-safeguards-for-an-existing-endpoint) · [Trace a deployment](docs/activity.md#trace-a-deployment)
+
+For a read-only CI check, use the test report ID from the end of the
+candidate's Launch control URL. An exit code of 3 means the candidate is
+blocked or needs review. A successful check leaves the endpoint unchanged.
+
+```sh
+runefleet launch weekly-digest "$REPORT_ID" --check --json --html launch.html
+```
 
 ### What did the tests miss?
 

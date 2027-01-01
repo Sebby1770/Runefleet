@@ -363,10 +363,17 @@ def build_parser(*, prog: str = "aetheragents") -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", title="commands", metavar="COMMAND")
     from runefleet.demo import main as launch_demo
     from runefleet.experiment import configure_parser as configure_experiment
+    from runefleet.launch import configure_activity, configure_launch
     from runefleet.packages import configure_parser as configure_packages
     from runefleet.rehearsal import configure_parser as configure_rehearsal
     from runefleet.status import configure_status
 
+    configure_launch(
+        sub.add_parser("launch", help="Inspect promotion requirements without deploying")
+    )
+    configure_activity(
+        sub.add_parser("activity", help="Read workspace activity and filter changes")
+    )
     configure_rehearsal(
         sub.add_parser("rehearsal", help="Check a candidate against recorded deployment requests")
     )

@@ -6,7 +6,7 @@ import asyncio
 import json
 import sqlite3
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Annotated, Any, Literal
 from uuid import uuid4
 
@@ -98,12 +98,15 @@ class DeploymentChange(BaseModel):
     base_revision: int = Field(ge=0, le=2**31 - 1)
     request_key: _Key
     report_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    launch_token: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     target_revision: int | None = Field(default=None, ge=1, le=2**31 - 1)
 
     @model_validator(mode="after")
     def validate_target(self) -> DeploymentChange:
         if (self.action == "promote") != bool(self.report_id):
             raise ValueError("Only promotion requires a test report.")
+        if self.launch_token and (self.action != "promote" or self.base_revision == 0):
+            raise ValueError("Only an existing endpoint promotion can use a launch token.")
         if (self.action == "rollback") != bool(self.target_revision):
             raise ValueError("Only rollback requires an earlier promotion.")
         return self
@@ -122,23 +125,42 @@ def _candidates(
     db: sqlite3.Connection, blueprints: BlueprintStore, scope: str, report_id: str | None = None
 ) -> list[dict]:
     """Return server-graded reports for which every pinned profile is still available."""
+    return [
+        candidate for candidate, issue in _graded(db, blueprints, scope, report_id) if not issue
+    ]
+
+
+def _graded(
+    db: sqlite3.Connection, blueprints: BlueprintStore, scope: str, report_id: str | None
+) -> Iterator[tuple[dict, str | None]]:
+    """Share eligibility and specific failure reasons with launch preflight."""
     settings = blueprints.settings
     rows = db.execute(_CANDIDATES, (_cutoff(settings), scope, report_id, report_id))
-    eligible = []
     for row in rows:
+        if not settings.workflow_allowed(scope, row["workflow_id"]):
+            continue
         summary = json.loads(row["summary"])
-        if (
-            summary["failed"]
-            or summary["total"] != row["evidence_count"]
-            or not settings.workflow_allowed(scope, row["workflow_id"])
-        ):
+        entry = _entry(row)
+        candidate = _candidate(row, entry, summary)
+        if summary["failed"]:
+            yield (
+                candidate,
+                f"{summary['failed']} of {summary['total']} test cases failed. Fix and retest.",
+            )
+            continue
+        if summary["total"] != row["evidence_count"]:
+            yield candidate, "Some completed test runs are unavailable. Rerun the full suite."
             continue
         try:
             blueprints.profiles(scope).require(Blueprint.model_validate_json(row["definition"]))
         except ValueError:
+            yield (
+                candidate,
+                "A pinned agent profile is unavailable. Restore it or test a new version.",
+            )
             continue
-        entry = _entry(row)
         if digest(entry) != row["tested_revision"]:
+            yield candidate, "The workflow engine changed. Rerun the suite on this engine."
             continue
         later = db.execute(
             _LATER_CASES,
@@ -151,31 +173,33 @@ def _candidates(
             ),
         )
         if any(not json.loads(case["verdicts"])[case["position"]]["passed"] for case in later):
+            yield candidate, "A later test execution failed. Rerun the failing case before grading."
             continue
-        eligible.append(
-            {
-                "blueprint_id": row["blueprint_id"],
-                "workflow_name": entry["name"],
-                "suite_name": json.loads(row["suite"])["name"],
-                "requires_agents": any(n["operation"] == "agent" for n in entry["nodes"]),
-                "report_id": summary["id"],
-                "tested_at": summary["created"],
-                **{
-                    key: summary[key]
-                    for key in (
-                        "workflow_id",
-                        "workflow_version",
-                        "suite_id",
-                        "suite_version",
-                        "passed",
-                        "total",
-                        "checks_passed",
-                        "checks_total",
-                    )
-                },
-            }
-        )
-    return eligible
+        yield candidate, None
+
+
+def _candidate(row: sqlite3.Row, entry: dict, summary: dict) -> dict:
+    return {
+        "blueprint_id": row["blueprint_id"],
+        "workflow_name": entry["name"],
+        "suite_name": json.loads(row["suite"])["name"],
+        "requires_agents": any(n["operation"] == "agent" for n in entry["nodes"]),
+        "report_id": summary["id"],
+        "tested_at": summary["created"],
+        **{
+            key: summary[key]
+            for key in (
+                "workflow_id",
+                "workflow_version",
+                "suite_id",
+                "suite_version",
+                "passed",
+                "total",
+                "checks_passed",
+                "checks_total",
+            )
+        },
+    }
 
 
 def _revision(row: sqlite3.Row) -> dict:
@@ -212,7 +236,11 @@ def _change(
         raise HTTPException(422, "Remove sensitive values from the endpoint name.")
     scope = person.workspace
     request_hash = digest(request.request_key)
-    signature = digest([person.user, request.model_dump()])
+    # Keep retries issued before launch control compatible.
+    fields = request.model_dump()
+    if request.launch_token is None:
+        del fields["launch_token"]
+    signature = digest([person.user, fields])
     params = (scope, _cutoff(settings), scope, name)
     query = _REVISIONS + " AND d.name=?"
     prior = db.execute(query + " AND d.request_hash=?", (*params, request_hash)).fetchone()
@@ -238,6 +266,9 @@ def _change(
                 raise RunConflict("Use a report from this endpoint's original test suite.")
             if candidate["report_id"] == head["report_id"]:
                 raise RunConflict("This report is already deployed.")
+            from .launches import enforce
+
+            enforce(db, blueprints, person, head, candidate, request.launch_token)
         entry, _ = blueprints.resolve(scope, candidate["workflow_id"])
         catalog_revision = digest(entry)
     else:
@@ -442,3 +473,7 @@ def mount_deployments(
         return state
 
     app.include_router(router)
+
+    from .launches import mount_launches
+
+    mount_launches(app, store, blueprints, authorize, handled)

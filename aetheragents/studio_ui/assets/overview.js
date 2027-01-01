@@ -79,6 +79,8 @@
     const recent = el("section", "rf-card rf-activity");
     const traffic = el("section", "rf-card rf-lab");
     const trials = el("section", "rf-card rf-lab");
+    const launches = el("section", "rf-card rf-lab rf-promotion");
+    let inspection = 0;
     const guide = el("section", "rf-card rf-guide");
     const warning = el("p", "rf-alert");
     warning.setAttribute("role", "status");
@@ -91,6 +93,7 @@
     let insights, deployments, runs, batches;
 
     function choose(flow) {
+      if (current !== flow) launches.replaceChildren();
       current = flow;
       selected = flow.blueprint_id || flow.name;
       const picker = el("select", "");
@@ -155,7 +158,83 @@
       if (!runs?.length) drawRecent();
     }
 
+    // Limit the overview to the two most recent distinct alternatives for this workflow.
+    // Only the server can determine whether each report is currently promotable.
+    async function drawLaunches(flow) {
+      const ticket = ++inspection;
+      const endpoints =
+        deployments?.deployments.filter(
+          (d) => flow.blueprint_id && d.blueprint_id === flow.blueprint_id,
+        ) || [];
+      const d = endpoints.find((item) =>
+        deployments.candidates.some(
+          (c) => c.suite_id === item.suite_id && c.report_id !== item.report_id,
+        ),
+      );
+      if (!d) {
+        launches.replaceChildren();
+        return;
+      }
+      const route = "launches/" + d.name;
+      const candidates = deployments.candidates
+        .filter((c) => c.suite_id === d.suite_id && c.report_id !== d.report_id)
+        .sort((a, b) => b.tested_at - a.tested_at)
+        .filter((c, i, all) => all.findIndex((x) => x.workflow_id === c.workflow_id) === i)
+        .slice(0, 2);
+      const results = await Promise.allSettled(
+        candidates.map((c) => host.api(route + "/preflight/" + c.report_id)),
+      );
+      if (ticket !== inspection) return;
+      const rows = results.map(({ value: plan }, i) => {
+        const c = candidates[i];
+        const valid = plan && plan.deployment.revision === d.revision;
+        const status = valid ? plan.verdict : "unknown";
+        const [label, color] = {
+          ready: ["Ready", "pass"],
+          blocked: ["Blocked", "hold"],
+          review: ["Review", "pending"],
+          unknown: ["Recheck", "pending"],
+        }[status];
+        const item = button(label, () => go(route + "/" + c.report_id), "rf-step");
+        const job = valid && plan.rehearsal;
+        const summary =
+          job && !job.stale
+            ? job.candidate.passed + "/" + job.total + " requests passed"
+            : valid
+              ? c.passed + "/" + c.total + " cases passed"
+              : "Open for current checks";
+        item.replaceChildren(
+          el("span", "rf-emblem", icon("launch")),
+          el(
+            "span",
+            "",
+            el("strong", "", "Version " + c.workflow_version),
+            el("small", "", summary),
+          ),
+          el("span", "rf-result rf-result-" + color, label),
+          icon("right"),
+        );
+        return item;
+      });
+      launches.replaceChildren(
+        el(
+          "header",
+          "rf-title",
+          el("h2", "", "Launch control"),
+          button("View all", () => go("launches"), "rf-link", "arrow"),
+        ),
+        button(
+          d.name + " · v" + d.workflow_version + (d.paused ? " paused" : " live"),
+          () => go(route),
+          "rf-link",
+          "signal",
+        ),
+        ...rows,
+      );
+    }
+
     function drawGuide() {
+      drawLaunches(current);
       const flow = current;
       const candidates = deployments?.candidates.filter((c) => c.workflow_id === flow.id) || [];
       const deployed = deployments?.deployments.find((d) => d.workflow_id === flow.id);
@@ -629,6 +708,7 @@
             operations.contains(document.activeElement) ||
             trials.contains(document.activeElement) ||
             guide.contains(document.activeElement) ||
+            launches.contains(document.activeElement) ||
             notice.contains(document.activeElement)
           )
             timer = setTimeout(follow, 5000);
@@ -651,13 +731,21 @@
         hero,
         stats,
         operations,
-        el("div", "rf-split", el("div", "rf-activity-column", traffic, trials, recent), guide),
+        el(
+          "div",
+          "rf-split",
+          el("div", "rf-activity-column", traffic, trials, recent),
+          el("div", "rf-activity-column", launches, guide),
+        ),
       );
       choose(flows.find((f) => (f.blueprint_id || f.name) === selected) || flows[0]);
       load();
     }
     function hide() {
       generation++;
+      inspection++;
+      deployments = undefined;
+      launches.replaceChildren();
       clearTimeout(timer);
     }
     return {

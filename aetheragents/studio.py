@@ -264,6 +264,7 @@ def _mount_studio(
     from fastapi.staticfiles import StaticFiles
     from starlette.concurrency import run_in_threadpool
 
+    from .activity import mount_activity
     from .agent_profiles import load_agent_profiles
     from .blueprint_api import mount_blueprints
     from .brief import mount_briefs
@@ -297,6 +298,7 @@ def _mount_studio(
     mount_insights(app, settings, authorize)
     mount_test_lab(app, settings, authorize)
     mount_health(app, settings, authorize)
+    mount_activity(app, settings, authorize)
     mount_packages(app, settings, authorize, blueprints)
 
     @app.get("/studio/api/workflows")

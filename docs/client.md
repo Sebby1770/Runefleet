@@ -120,6 +120,31 @@ A preview replaces the whole policy in memory. Omitted fields take their
 defaults. Only `set_policy` persists changes. See the [submission example](rehearsals.md#use-the-python-client)
 before replaying recorded inputs against a new version.
 
+## Inspect launch requirements and recent changes
+
+The demo has two candidates that pass the original suite. Inspect the
+server verdict for each, then list the most recent endpoint changes.
+
+```python
+name = "weekly-digest"
+target = fleet.launch(name)
+for report in target.candidates:
+    plan = fleet.preflight(name, report.report_id)
+    print(report.workflow_version, plan.verdict, len(plan.schedules))
+    for check in plan.checks:
+        if check.status in {"hold", "pending"}:
+            print(check.message)
+
+page = fleet.activity(endpoint=name, hours=24, limit=10)
+for event in page.events:
+    print(event.actor, event.action, event.subject)
+```
+
+Use `fleet.launches()` to see other endpoints and the review queue. See
+[Launch control](launch-control.md#promote-from-python) for a promotion
+pinned to the reviewed snapshot and [Activity](activity.md#cli-and-python)
+for filters and pagination.
+
 ## Review and change an endpoint
 
 `fleet.deployments()` returns the current endpoints and eligible reports.
