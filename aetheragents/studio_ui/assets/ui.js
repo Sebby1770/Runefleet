@@ -2,6 +2,8 @@
 (() => {
   "use strict";
   const paths = {
+    activity: "M3 5h3m3 0h12M3 12h3m3 0h9M3 19h3m3 0h12",
+    launch: "M12 2 3 6v5q0 7 9 11 9-4 9-11V6L12 2ZM8 12l3 3 5-6",
     rehearsal: "M3 5v14l9-7ZM13 5l9 7-9 7",
     experiment: "M4 5h16M4 19h16M8 5v6l-4 8m12-14v6l4 8M12 5v14M6 14h6m0-4h4",
     package: "m12 3 9 5v9l-9 5-9-5V8l9-5ZM3 8l9 5 9-5m-9 5v9M7.5 5.5l9 5V14",

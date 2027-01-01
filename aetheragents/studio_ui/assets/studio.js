@@ -10,6 +10,8 @@
   const promptLimit = 4000;
   const views = {
     home: ["Command center", "Launch workflows and follow workspace activity."],
+    launches: ["Launch control", "Review evidence, approvals and deployment rules."],
+    activity: ["Workspace activity", "Follow changes in your workspace."],
     rehearsals: ["Rehearsals", "Test a candidate with recorded requests from a deployment."],
     experiments: [
       "Experiments",
@@ -161,6 +163,7 @@
     });
     destroyPanels();
     const host = {
+      identity,
       api: workspaceRequest,
       library,
       canOperate,
@@ -196,6 +199,8 @@
       schedules: window.StudioSchedules.create(host),
       monitoring: window.StudioMonitoring.create(host),
       experiments: window.StudioExperiments.create(host),
+      launches: window.StudioLaunches.create(host),
+      activity: window.StudioActivity.create(host),
       rehearsals: window.StudioRehearsals.create(host),
       packages: window.StudioPackages.create({
         ...host,
@@ -430,6 +435,8 @@
       "batches",
       "deployments",
       "experiments",
+      "launches",
+      "activity",
       "rehearsals",
       "packages",
       "monitoring",

@@ -27,6 +27,13 @@ def check(page: Page, url: str) -> None:
     assert job["regressions"] == 2
     page.goto(url)
     expect(page.locator(".rf-traffic")).to_have_count(2)
+    launches = page.locator(".rf-promotion")
+    expect(launches).to_contain_text("Ready")
+    expect(launches).to_contain_text("Blocked")
+    launches.get_by_role("button").filter(has_text="Blocked").click()
+    expect(page).to_have_url(url + "#launches/weekly-digest/" + held["report_id"])
+    expect(page.get_by_role("region", name="Launch control")).to_contain_text("2 regressions")
+    page.goto(url)
     page.locator(".rf-traffic").filter(has_text="Shorter digest").click()
     expect(page).to_have_url(url + "#rehearsals/" + job["id"])
     click("Create test suite")
@@ -79,6 +86,18 @@ def check(page: Page, url: str) -> None:
     for candidate, label in [(held, "Rehearsal on hold"), (fixed, "Rehearsal passed")]:
         page.goto(url + "#deployments/promote/" + candidate["report_id"])
         expect(page.locator(".dp-evidence")).to_contain_text(label)
+        promote = page.get_by_role("button", name="Promote version", exact=True)
+        if candidate == held:
+            expect(promote).to_be_disabled()
+            expect(page.locator(".dp-launch")).to_contain_text("Promotion blocked")
+            target = page.get_by_label("Deployment target")
+            target.select_option("")
+            expect(page.get_by_role("button", name="Create endpoint", exact=True)).to_be_enabled()
+            target.select_option("weekly-digest")
+            expect(page.locator(".dp-evidence")).to_contain_text(label)
+            expect(promote).to_be_disabled()
+        else:
+            expect(promote).to_be_enabled()
         click("Rehearse first")
         expect(page).to_have_url(url + "#rehearsals/new/weekly-digest/" + candidate["workflow_id"])
         expect(

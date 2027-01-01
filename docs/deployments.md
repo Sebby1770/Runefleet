@@ -59,9 +59,17 @@ It leaves routing and schedules unchanged.
 
 ![The saved tests passed, but a rehearsal caught two regressions](images/promotion.png)
 
-Rehearsals are advisory in Studio. Operators still make the promotion
-decision. The CLI offers a separate [CI check](rehearsals.md#check-a-result-in-ci)
-that fails on missing, incomplete or outdated evidence.
+Select **Review launch** to see the checks and schedules affected by the
+change. Rehearsals are advisory by default. An administrator can require a
+passing rehearsal, limit the age of evidence or require an independent
+review in [Launch control](launch-control.md). These rules apply to every
+promotion on that endpoint, including requests from older clients.
+Creating an endpoint, pause, resume and rollback keep their existing behavior.
+
+Use the [launch check](launch-control.md#run-a-read-only-ci-check) to evaluate
+the complete set of requirements or [check a rehearsal](rehearsals.md#check-a-result-in-ci)
+to require that particular result in CI. After a change, choose **Endpoint
+activity** to [follow events](activity.md) across workflows and schedules.
 
 ## Eligibility and access
 
@@ -93,7 +101,7 @@ All POST requests need a `request_key` of 1–160 characters without whitespace.
 
 | Action | Additional field |
 | --- | --- |
-| `promote` | `report_id` from an eligible candidate |
+| `promote` | `report_id` from an eligible candidate. For an existing endpoint, add `launch_token` from the preflight to require the exact reviewed snapshot. |
 | `rollback` | `target_revision` of an earlier promotion serving a different report |
 | `pause`, `resume` | None |
 

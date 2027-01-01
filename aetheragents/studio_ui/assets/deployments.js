@@ -136,6 +136,8 @@
           requestKey = key();
         }
         submit.disabled = true;
+        const editing = [...form.querySelectorAll("input:enabled,select:enabled")];
+        for (const control of editing) control.disabled = true;
         problem.textContent = "";
         try {
           const result = await host.api("deployments/" + path, {
@@ -149,6 +151,7 @@
             problem.textContent =
               e.message || "The request could not be confirmed. Retry with the same values.";
         } finally {
+          for (const control of editing) control.disabled = false;
           submit.disabled = false;
         }
       };
@@ -213,29 +216,56 @@
       );
       const preview = el("div", "dp-rehearsal");
       preview.setAttribute("role", "status");
-      let serial = 0;
+      let serial = 0,
+        launchToken;
       async function review(d) {
         const ticket = ++serial;
+        launchToken = undefined;
+        submit.disabled = Boolean(d);
         preview.replaceChildren();
-        if (!d || d.workflow_id === c.workflow_id) return;
-        preview.append(note("Looking for traffic rehearsals…"));
+        if (!d) return;
+        const route = "launches/" + d.name;
+        const open = button("Review launch", () => go(route + "/" + id), "rf-link", "launch");
+        preview.append(note("Checking launch rules…"));
         try {
-          const query = new URLSearchParams({
-            endpoint: d.name,
-            candidate_id: c.workflow_id,
-            limit: "1",
-          });
-          const response = await host.api("rehearsals?" + query);
+          const plan = await host.api(route + "/preflight/" + id);
           if (ticket !== serial) return;
-          const job = response.rehearsals[0];
-          if (!job) {
-            preview.replaceChildren(
-              note(
-                "No traffic rehearsal for this candidate. Rehearse first to check it on recorded requests.",
-              ),
-            );
+          if (plan.deployment.revision !== d.revision) {
+            preview.replaceChildren(note("The endpoint changed. Review its new revision."), open);
             return;
           }
+          const ready = plan.verdict === "ready";
+          const reasons = plan.checks.filter((check) => ["hold", "pending"].includes(check.status));
+          const impact = plan.schedules.length;
+          const hint = impact
+            ? impact +
+              (impact === 1 ? " schedule needs" : " schedules need") +
+              " review after promotion."
+            : "No schedules are affected.";
+          preview.replaceChildren(
+            el(
+              "div",
+              "dp-launch",
+              el(
+                "strong",
+                "",
+                ready
+                  ? "Ready to promote"
+                  : plan.verdict === "review"
+                    ? "Approval required"
+                    : "Promotion blocked",
+              ),
+              ...reasons.map((check) => note(check.message)),
+              note(hint),
+              open,
+            ),
+          );
+          if (plan.can_promote) {
+            launchToken = plan.token;
+            submit.disabled = false;
+          }
+          const job = plan.rehearsal;
+          if (!job) return;
           const stale = job.stale || job.revision !== d.revision;
           const status = stale
             ? "Outdated rehearsal"
@@ -251,7 +281,7 @@
               : job.verdict === "pending"
                 ? "Wait for the remaining requests before deciding."
                 : "Review changed outputs before promoting.";
-          preview.replaceChildren(
+          preview.append(
             el(
               "div",
               "dp-evidence",
@@ -274,7 +304,9 @@
         } catch {
           if (ticket === serial)
             preview.replaceChildren(
-              note("Rehearsal evidence unavailable. Check Rehearsals before promoting."),
+              note("Launch checks unavailable. Refresh to review the latest evidence."),
+              button("Retry checks", () => review(d), "small-button", "refresh"),
+              open,
             );
         }
       }
@@ -320,7 +352,12 @@
         submit,
         () => ({
           path: target.value || name.value,
-          payload: { action: "promote", base_revision: selected()?.revision || 0, report_id: id },
+          payload: {
+            action: "promote",
+            base_revision: selected()?.revision || 0,
+            report_id: id,
+            launch_token: launchToken,
+          },
         }),
         (d) => detail(d.name),
       );
@@ -543,6 +580,13 @@
                     "rehearsal",
                   )
                 : null,
+              button("Review candidates", () => go("launches/" + d.name), "small-button", "launch"),
+              button(
+                "Endpoint activity",
+                () => go("activity/endpoint/" + d.name),
+                "small-button",
+                "activity",
+              ),
               button("View health", () => go("monitoring/" + d.name), "small-button", "pulse"),
               write && !d.paused
                 ? button(

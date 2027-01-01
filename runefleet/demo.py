@@ -265,6 +265,20 @@ def _seed(port: int) -> dict[str, str]:
     summary = client.status()
     if summary.unresolved != 1 or summary.blocked or len(summary.schedules) != 4:
         raise RuntimeError("The status report did not match the example workspace.")
+    client.set_launch_rules(
+        _ENDPOINT,
+        base_version=0,
+        request_key="demo-launch-rules",
+        require_rehearsal=True,
+        min_samples=8,
+    )
+    for version, verdict in [(4, "blocked"), (5, "ready")]:
+        report_id = links[f"v{version} test report"].rsplit("/", 1)[1]
+        checks = client.preflight(_ENDPOINT, report_id)
+        if checks.verdict != verdict:
+            raise RuntimeError(f"Expected v{version} launch to be {verdict}.")
+        links[f"{verdict.title()} launch"] = f"launches/{_ENDPOINT}/{report_id}"
+    links["Activity"] = "activity/endpoint/" + _ENDPOINT
     links["Monitoring"] = "monitoring/" + _ENDPOINT
     links["Schedules"] = "schedules"
     return links
@@ -304,6 +318,7 @@ def main(args: argparse.Namespace) -> int:
                 print("Demo passed. Five batches, one regression and two successful promotions.")
                 print("Two experiments held the regression and verified the repair.")
                 print("Rehearsals caught two omissions in v4. Version 5 passed all eight requests.")
+                print("Launch rules blocked v4 and cleared v5. Version 3 remains live.")
                 print("Scheduled briefing completed. Monitoring caught two missing topics.")
                 return 0
             base = f"http://127.0.0.1:{port}/studio/"

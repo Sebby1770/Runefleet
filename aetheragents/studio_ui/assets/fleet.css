@@ -1306,3 +1306,28 @@
     grid-column: 1/-1;
   }
 }
+.dp-launch {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 0 0 10px;
+}
+.rf-promotion .rf-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.rf-promotion .rf-link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.rf-promotion .rf-step {
+  gap: 9px;
+}
+.rf-promotion .rf-step:last-child {
+  padding-bottom: 0;
+}
+@media (max-width: 420px) {
+  .rf-promotion .rf-step .rf-emblem {
+    display: none;
+  }
+}

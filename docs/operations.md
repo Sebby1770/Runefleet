@@ -71,6 +71,29 @@ held, pending or stale result. It does not start new runs.
 runefleet rehearsal "$REHEARSAL_ID" --wait 60 --check --json --html rehearsal.html
 ```
 
+For a specific promotion, ask Studio to check the endpoint's
+[launch rules](launch-control.md). Provide the candidate test report ID.
+A blocked check or outstanding review returns 3. Only an explicit
+promotion can change the serving workflow.
+
+```sh
+runefleet launch weekly-digest "$REPORT_ID" --check --html launch.html --json
+```
+
+## Investigate a change
+
+See [Workspace activity](activity.md) to trace deployment changes,
+monitoring edits, launch reviews and scheduled runs in chronological context.
+
+```sh
+runefleet activity --endpoint weekly-digest --hours 24 --limit 200 --json
+```
+
+The JSON includes actor and subject identifiers. Store it with the same
+access controls as your Studio audit data. The `partial` field flags a
+sample limited to the most recent 2,000 records. The `more` field indicates
+that additional matching events remain in the sample.
+
 ## Runefleet Studio
 
 From the source checkout, install the server extra and start the bundled web

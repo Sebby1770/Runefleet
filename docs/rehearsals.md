@@ -34,6 +34,12 @@ The sample excludes unrelated meetings. [Monitoring](monitoring.md) still
 shows the two requests that omitted the required topic. Passing this sample
 does not establish how either workflow would handle all traffic.
 
+Open [Launch control](launch-control.md) to see the effect on promotion.
+The demo requires eight requests, so v4 is blocked and v5 is ready. In
+other workspaces an administrator chooses whether to require a passing
+rehearsal for each endpoint. The most recent attempt determines the result,
+including an attempt that is still running.
+
 ## Start a rehearsal
 
 Open **New rehearsal** and choose an endpoint and a different saved version
